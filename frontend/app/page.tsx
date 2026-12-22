@@ -421,7 +421,7 @@ export default function Home() {
 
       <section className="analyser" aria-labelledby="analyser-heading">
         <h2 id="analyser-heading" className="visually-hidden">
-          Analyser
+          Analyzer
         </h2>
 
         <div className="viewer">

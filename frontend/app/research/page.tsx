@@ -163,7 +163,7 @@ export default function PerformancePage() {
         <p>
           Loss is the error the model is trained to reduce; lower is better. Training stopped after
           seven epochs without improvement on validation images, and the best epoch was kept. After
-          it, training loss keeps falling while validation loss does not: the model is memorising. This
+          it, training loss keeps falling while validation loss does not: the model is memorizing. This
           is mild in stage 1 and clear in stage 2.
         </p>
         <div className="curve-pair">

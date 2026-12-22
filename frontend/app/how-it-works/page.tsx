@@ -18,7 +18,7 @@ const DECISIONS = [
   ],
   [
     "Browser image metadata is removed first",
-    "Python ignores EXIF rotation and colour profiles; browsers may apply them. Both are cut from the file before decoding. Without this, WebKit differed by 20 grey levels on 19 of those 66 images.",
+    "Python ignores EXIF rotation and color profiles; browsers may apply them. Both are cut from the file before decoding. Without this, WebKit differed by 20 grey levels on 19 of those 66 images.",
   ],
   [
     "Only approved model files can ship",
@@ -50,7 +50,7 @@ export default function HowItWorksPage() {
         <ol className="flow">
           <li>
             <strong>Prepare</strong>
-            <span>Check the file, resize to 224 × 224, normalise.</span>
+            <span>Check the file, resize to 224 × 224, normalize.</span>
           </li>
           <li>
             <strong>Stage 1: pneumonia?</strong>
@@ -111,7 +111,7 @@ export default function HowItWorksPage() {
           <div><dt>Stage 2 data</dt><dd>Pneumonia images only: 2,971 train, 636 validation, 638 test</dd></div>
           <div><dt>Augmentation</dt><dd>Rotation up to 10°, horizontal flip, 10% brightness and contrast jitter</dd></div>
           <div><dt>Loss</dt><dd>Cross-entropy, weighted for class imbalance</dd></div>
-          <div><dt>Optimiser</dt><dd>Adam, learning rate 1e-4, reduced when validation loss stalls; batch 32</dd></div>
+          <div><dt>Optimizer</dt><dd>Adam, learning rate 1e-4, reduced when validation loss stalls; batch 32</dd></div>
           <div><dt>Stopping</dt><dd>Best validation loss; stop after 7 epochs without improvement</dd></div>
           <div><dt>Seed</dt><dd>42</dd></div>
           <div><dt>Hardware</dt><dd>One Tesla T4 on Kaggle</dd></div>
@@ -149,7 +149,7 @@ export default function HowItWorksPage() {
         <h2 id="limits-heading">Limitations</h2>
         <ul className="limits">
           <li>No external validation: every image comes from the same collection.</li>
-          <li>Children aged one to five only. Behaviour on adults is unknown.</li>
+          <li>Children aged one to five only. Behavior on adults is unknown.</li>
           <li>The subtype is wrong in about 1 of 4 pneumonia cases, and one is always named.</li>
           <li>It cannot tell whether an image is a chest X-ray at all. A photo of anything gets an answer.</li>
           <li>Confidence values are not calibrated, and there is no heatmap showing what the model looked at.</li>
