@@ -35,13 +35,15 @@ test("dropzone implements drag and drop while prediction is active", () => {
   assert.match(source, /dataTransfer\.files/);
 });
 
-test("prediction requests are cancellable and stale updates are ignored", () => {
-  assert.match(source, /new AbortController\(\)/);
+test("stale prediction updates are ignored", () => {
   assert.match(source, /requestId !== activeRequestIdRef\.current/);
   assert.match(source, /activeRequestIdRef\.current\+\+/);
-  assert.match(source, /requestControllerRef\.current\?\.abort\(\)/);
-  assert.match(source, /cancellablePredict\(/);
-  assert.match(source, /requestController\.signal\.aborted/);
+});
+
+test("analysis waits for the models and a failed load can be retried", () => {
+  assert.match(source, /disabled=\{!modelsReady\}/);
+  assert.match(source, /Models unavailable: \{modelError\}/);
+  assert.match(source, /onClick=\{retryModels\}/);
 });
 
 test("removing an image resets the native file input value", () => {
@@ -50,6 +52,30 @@ test("removing an image resets the native file input value", () => {
   assert.match(source, /aria-label="Remove selected image"/);
 });
 
+test("shipped metrics and their limits are shown", () => {
+  for (const text of ["97.40%", "98.90%", "93.50%", "77.12%", "81.11%", "884"]) {
+    assert.ok(source.includes(text), text);
+  }
+  assert.match(source, /wrong in about 1 of 4 pneumonia/);
+  assert.match(source, /same\s+sources/);
+  assert.match(source, /CC BY 4.0/);
+});
+
 test("upload flow includes a truthful privacy notice", () => {
-  assert.match(source, /without persistently storing/);
+  assert.match(source, /Your image stays on this device/);
+  assert.match(source, /never uploaded or\s+stored/);
+  assert.match(source, /not a medical device/);
+  assert.doesNotMatch(source, /backend/i);
+});
+
+test("headline figures match the training run's metrics.json", async () => {
+  const metrics = JSON.parse(await readFile(new URL("./data/metrics.json", import.meta.url), "utf8"));
+  const shown = [
+    metrics.binary.accuracy,
+    metrics.binary.sensitivity,
+    metrics.binary.specificity,
+    metrics.subtype.accuracy,
+    metrics.end_to_end.accuracy,
+  ];
+  for (const value of shown) assert.ok(source.includes(`${(value * 100).toFixed(2)}%`), String(value));
 });

@@ -39,6 +39,6 @@ npm ci
 npm run typecheck
 npm run build
 
-test -f "$archive_dir/frontend/app/lib/api.ts"
+test -f "$archive_dir/frontend/app/lib/inference.ts"
 test -f "$archive_dir/frontend/app/lib/types.ts"
 test -d "$archive_dir/frontend/out"

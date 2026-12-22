@@ -2,26 +2,29 @@
 
 Next.js web application for the Pneumonia Detection system. This is the user-facing interface for uploading chest X-rays and viewing hierarchical predictions.
 
-**Published frontend URL (historical deployment record):** `https://pneumonia-detection-8fz.pages.dev` (the backend is not documented as live)
+**Live site:** <https://pneumonia-detection-4jf.pages.dev> (educational demo, not a medical device). `https://pneumonia-detection-8fz.pages.dev` is an earlier deployment outside this Cloudflare account; see `docs/DEPLOYMENT.md`.
 
 ## What it does
 
 - Upload a chest X-ray (JPEG or PNG, up to 10 MB).
 - Preview the uploaded image.
-- Submit it to the backend and view the result:
+- Analyze it **in the browser** (the image is never uploaded) and view the result:
   - Primary prediction (Normal or Pneumonia).
   - Confidence score.
   - Subtype (Bacterial or Viral Pneumonia) — shown only when pneumonia is detected.
   - Per-class probability breakdown.
   - Medical disclaimer and limitation notice.
-- Optional Grad-CAM heatmap overlay (only when the backend is configured with a local model checkpoint).
 
 ## Tech stack
 
 - **Framework:** Next.js 16, TypeScript, App Router.
 - **Hosting:** Cloudflare Pages static export (`output: "export"` in `next.config.ts`).
 - **Styling:** plain CSS (no Tailwind).
-- **Communication with backend:** `frontend/app/lib/api.ts` calls the FastAPI backend via `NEXT_PUBLIC_BACKEND_URL`. When that env var is unset, the frontend falls back to same-origin, which works when the backend is served from the same domain.
+- **Inference:** `onnxruntime-web` (CPU WASM, one thread). `app/lib/inference.ts` loads the models, `image.ts` reproduces the Python preprocessing and `pipeline.ts` the two-stage hierarchy. There is no backend and there are no environment variables.
+
+## Models
+
+Put the trained `binary.onnx` and `subtype.onnx` in `public/models/` (gitignored by the root `*.onnx` rule). `npm run build` passes without them; `npm run check:deploy` fails unless both are in `out/` and listed in `models.sha256`, and no file exceeds 25 MiB. `dev` and `build` copy the runtime WASM from `node_modules` into `public/ort/`.
 
 ## Development
 
@@ -54,43 +57,28 @@ images: { unoptimized: true },
 
 Images are left unoptimized because Cloudflare Pages serves the exported files directly and does not run the Next.js image optimization pipeline.
 
-## Environment variables
-
-| Variable | Purpose |
-|---|---|
-| `NEXT_PUBLIC_BACKEND_URL` | URL of the deployed backend API. When unset, the frontend calls the same origin. |
-| `NEXT_PUBLIC_API_TIMEOUT_MS` | Per-request timeout in milliseconds (default `60000`). Requests are aborted when exceeded, so a wedged backend surfaces an error instead of an endless spinner. |
-
-Set this in the **build environment** (Cloudflare Pages build settings, CI, or your local shell before `npm run build`) to point at the deployed backend. `NEXT_PUBLIC_*` values are embedded in the static client bundle at build time, so changing the value after a build has no effect; rebuild and redeploy the frontend. For example:
-
-```
-NEXT_PUBLIC_BACKEND_URL=https://your-backend.example.com
-NEXT_PUBLIC_API_TIMEOUT_MS=60000
-```
-
 ## Tests
 
-`npm run test:api` runs the API-client unit tests on Node's built-in test runner. It compiles the TypeScript client with the repo's own `tsc` and stubs `fetch`, so it needs no test framework dependency and no network access.
+`npm run test:api` (the name CI calls) tests the upload checks, the resize and the hierarchy on Node's built-in test runner, with no browser or models. `node --test app/page.source.test.mjs` checks the page source.
 
 ## Pages
 
-- **Homepage (`/`)** — upload UI, result card, disclaimer, heatmap toggle.
+- **Homepage (`/`)** — model download status, upload UI, result card, disclaimer.
 - **Research page (`/research`)** — dataset summary, split strategy, model families, and research results (accuracy only, sourced from `docs/RESEARCH_SUMMARY.md`).
 
 ## Relationship to the rest of the system
 
-- The frontend calls the backend at `NEXT_PUBLIC_BACKEND_URL`. It does not call Hugging Face directly.
-- The backend is documented in `backend/README.md`.
+- The Python backend (`backend/README.md`) is not used by this site.
 - The full system is summarized in `docs/FINAL_SUMMARY.md`.
-- Deployment design is in `docs/DEPLOYMENT.md`.
+- Deployment is in `docs/DEPLOYMENT.md`.
 
 ## Notes
 
-- The research page reports accuracy numbers from the research phase. These are not live inference results and may differ from what the deployed backend returns if the hosted checkpoints differ from the ones used in research.
-- Grad-CAM is enabled on the frontend only when the backend returns a non-null `heatmap_b64`. The backend only produces that field when `LOCAL_MODEL_PATH` points to a real checkpoint.
+- The research page reports accuracy numbers from the research phase. They do not describe the models this site runs unless those are the same checkpoints.
+- There is no Grad-CAM heatmap: it needs the Python backend.
 
 ## Safety and privacy
 
-- Do not upload real patient data or identifiable chest X-rays to a public deployment. The browser, hosting provider, reverse proxy, and hosted model provider may process or log image bytes.
-- Keep all credentials server-side. `NEXT_PUBLIC_*` values are public build output; never use them for secrets.
+- The image stays on the device, but this is still a demo: avoid patient-identifiable X-rays.
+- The model files are publicly downloadable.
 - This is an educational and research system, not a medical device or diagnostic service. Do not use its output as the sole basis for clinical decisions; a qualified healthcare professional must review the original image and clinical context.

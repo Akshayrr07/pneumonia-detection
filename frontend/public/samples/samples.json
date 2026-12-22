@@ -1,0 +1,38 @@
+[
+  {
+    "id": "normal-1",
+    "label": "Normal",
+    "source": "train/NORMAL/NORMAL-5708209-0001.jpeg",
+    "sourceSha256": "0128b4575da026fabba3ee8e2cbc7d48eb06cf4f21f37a088eb764bcb6cfa62f"
+  },
+  {
+    "id": "normal-2",
+    "label": "Normal",
+    "source": "train/NORMAL/NORMAL-5650764-0001.jpeg",
+    "sourceSha256": "020d3e3c10ef0d2da4bb6cdb2a6fd3bacc18e47bd0eeec6bada76f246a602f44"
+  },
+  {
+    "id": "bacterial-1",
+    "label": "Bacterial Pneumonia",
+    "source": "train/PNEUMONIA/BACTERIA-3000214-0001.jpeg",
+    "sourceSha256": "013b0e7fbe2f76cda3e13aeb4af69a2c0e1be19a200394292c41793b582f7412"
+  },
+  {
+    "id": "bacterial-2",
+    "label": "Bacterial Pneumonia",
+    "source": "train/PNEUMONIA/BACTERIA-869984-0001.jpeg",
+    "sourceSha256": "0169452081c3a9ec1ed3e64f58c4f9e0878d8c685438d8171cdee27e991e063c"
+  },
+  {
+    "id": "viral-1",
+    "label": "Viral Pneumonia",
+    "source": "train/PNEUMONIA/VIRUS-5739457-0005.jpeg",
+    "sourceSha256": "0012bca09bfaf9167488bdcdae9d5a3b7331c08c624dcd5ba8c74dcad28d8a83"
+  },
+  {
+    "id": "viral-2",
+    "label": "Viral Pneumonia",
+    "source": "train/PNEUMONIA/VIRUS-4046863-0001.jpeg",
+    "sourceSha256": "005d3ae2bc37fe4e263ad050a5724e7ec7b2dc6a0e4357ff67a97aed85d6f0c1"
+  }
+]

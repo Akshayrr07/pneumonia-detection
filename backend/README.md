@@ -1,6 +1,6 @@
 # Backend
 
-Production Python API for the Pneumonia Detection system.
+Python API for the Pneumonia Detection system. It is kept, but the site does not use it: the frontend runs the models in the browser (see `docs/DEPLOYMENT.md`).
 
 ## Overview
 
@@ -69,13 +69,13 @@ export HF_BINARY_MODEL_ID=<huggingface-model-id>
 export HF_SUBTYPE_MODEL_ID=<huggingface-model-id>
 ```
 
-`HF_TOKEN` is optional for public models. Keep it server-side and never place it
+`HF_TOKEN` is required: the router answers 401 without a token. Keep it server-side and never place it
 in a `NEXT_PUBLIC_*` variable or a frontend `.env` file.
 
 Optional environment variables:
 
 ```bash
-export HF_API_BASE_URL=https://api-inference.huggingface.co/models
+export HF_API_BASE_URL=https://router.huggingface.co/hf-inference/models
 export PNEUMONIA_THRESHOLD=0.5
 export SUBTYPE_THRESHOLD=0.5
 export HF_REQUEST_TIMEOUT_SECONDS=60
@@ -214,5 +214,5 @@ Environment variables take precedence at runtime. The example file is intended a
 ## Relationship to the rest of the system
 
 - The backend calls the Hugging Face hosted model layer through `src/inference/`.
-- The frontend should call this backend, not Hugging Face directly.
-- Docker and Cloudflare deployment directions are covered in `docs/DEPLOYMENT.md`.
+- The Next.js frontend does not call this backend.
+- `docs/DEPLOYMENT.md` covers the site and notes this backend as an unused alternative.

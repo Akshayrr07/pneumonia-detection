@@ -15,7 +15,7 @@ services:
       - HF_BINARY_MODEL_ID=${HF_BINARY_MODEL_ID:-}
       - HF_SUBTYPE_MODEL_ID=${HF_SUBTYPE_MODEL_ID:-}
       - HF_TOKEN=${HF_TOKEN:-}
-      - HF_API_BASE_URL=${HF_API_BASE_URL:-https://api-inference.huggingface.co/models}
+      - HF_API_BASE_URL=${HF_API_BASE_URL:-https://router.huggingface.co/hf-inference/models}
       - PNEUMONIA_THRESHOLD=${PNEUMONIA_THRESHOLD:-0.5}
       - SUBTYPE_THRESHOLD=${SUBTYPE_THRESHOLD:-0.5}
       - HF_REQUEST_TIMEOUT_SECONDS=${HF_REQUEST_TIMEOUT_SECONDS:-60}

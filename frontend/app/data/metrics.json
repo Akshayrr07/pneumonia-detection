@@ -1,0 +1,79 @@
+{
+  "models": {
+    "binary": "mobilenet",
+    "subtype": "mobilenet"
+  },
+  "test_rows": 884,
+  "test_csv_sha256": "88fdeb2018532594b05f04f0da3a251f9ecdcd4856738f0eac12b3358bc54c21",
+  "positive_class": {
+    "binary": "Pneumonia",
+    "subtype": "Viral Pneumonia"
+  },
+  "binary": {
+    "accuracy": 0.9739819004524887,
+    "sensitivity": 0.9890282131661442,
+    "specificity": 0.9349593495934959,
+    "auc": 0.9956737263297397,
+    "confusion_matrix": [
+      [
+        230,
+        16
+      ],
+      [
+        7,
+        631
+      ]
+    ]
+  },
+  "subtype": {
+    "accuracy": 0.7711598746081505,
+    "sensitivity": 0.7792792792792793,
+    "specificity": 0.7668269230769231,
+    "auc": 0.8437608281358281,
+    "confusion_matrix": [
+      [
+        319,
+        97
+      ],
+      [
+        49,
+        173
+      ]
+    ]
+  },
+  "end_to_end": {
+    "accuracy": 0.8110859728506787,
+    "auc_macro_ovr": 0.9314906053062582,
+    "per_class": {
+      "Normal": {
+        "sensitivity": 0.9349593495934959,
+        "specificity": 0.9890282131661442
+      },
+      "Bacterial Pneumonia": {
+        "sensitivity": 0.7596153846153846,
+        "specificity": 0.8952991452991453
+      },
+      "Viral Pneumonia": {
+        "sensitivity": 0.7702702702702703,
+        "specificity": 0.8323262839879154
+      }
+    },
+    "confusion_matrix": [
+      [
+        230,
+        0,
+        16
+      ],
+      [
+        5,
+        316,
+        95
+      ],
+      [
+        2,
+        49,
+        171
+      ]
+    ]
+  }
+}

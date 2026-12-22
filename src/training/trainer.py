@@ -147,7 +147,14 @@ class Trainer:
     def _save_checkpoint(self, payload, save_path):
         save_path = Path(save_path)
         save_path.parent.mkdir(parents=True, exist_ok=True)
-        torch.save(payload, save_path)
+        # The trusted loader accepts inference weights only, so resume state is
+        # written beside them. It validates any "metadata" block, so that is
+        # included only when it declares a class contract.
+        inference = {"model_state_dict": payload["model_state_dict"]}
+        if "task" in payload["metadata"]:
+            inference["metadata"] = payload["metadata"]
+        torch.save(inference, save_path)
+        torch.save(payload, save_path.with_suffix(".resume.pt"))
 
         metadata_path = save_path.with_suffix(save_path.suffix + ".metadata.json")
         serialize_run_metadata(payload["metadata"], metadata_path)

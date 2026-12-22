@@ -2,8 +2,8 @@ import torch.nn as nn
 import torchvision.models as models
 
 
-def get_resnet18(num_classes=3, freeze=False):
-    model = models.resnet18(weights=None)
+def get_resnet18(num_classes=3, freeze=False, pretrained=False):
+    model = models.resnet18(weights="IMAGENET1K_V1" if pretrained else None)
 
     if freeze:
         for param in model.parameters():

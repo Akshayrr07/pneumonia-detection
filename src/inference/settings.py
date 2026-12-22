@@ -34,7 +34,7 @@ class InferenceSettings:
     binary_model_id: str
     subtype_model_id: str
     hf_token: Optional[str] = None
-    hf_api_base_url: str = "https://api-inference.huggingface.co/models"
+    hf_api_base_url: str = "https://router.huggingface.co/hf-inference/models"
     pneumonia_threshold: float = 0.5
     subtype_threshold: float = 0.5
     request_timeout_seconds: int = 60
@@ -62,7 +62,7 @@ class InferenceSettings:
             hf_token=os.getenv("HF_TOKEN"),
             hf_api_base_url=os.getenv(
                 "HF_API_BASE_URL",
-                "https://api-inference.huggingface.co/models",
+                "https://router.huggingface.co/hf-inference/models",
             ),
             pneumonia_threshold=_get_float("PNEUMONIA_THRESHOLD", 0.5),
             subtype_threshold=_get_float("SUBTYPE_THRESHOLD", 0.5),

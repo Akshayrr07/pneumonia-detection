@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Zero-dependency test runner for the frontend API client.
+ * Zero-dependency test runner for the browser inference code.
  *
- * Compiles `app/lib/api.ts` and `app/lib/api.test.ts` with the repo's own
+ * Compiles `app/lib/image.ts`, `pipeline.ts` and their test with the repo's own
  * TypeScript compiler, then runs them on Node's built-in test runner. Adding a
  * test framework (Vitest/Jest) would pull a large dependency tree into this
  * repo for a handful of unit tests, so this script does the minimal work:
@@ -26,9 +26,9 @@ const buildDir = join(frontendRoot, ".api-test-build");
 try {
   mkdirSync(buildDir, { recursive: true });
   const tsconfigPath = join(buildDir, "tsconfig.test.json");
-  const files = [join(frontendRoot, "app", "lib", "api.ts"), join(frontendRoot, "app", "lib", "api.test.ts")];
+  const files = [join(frontendRoot, "app", "lib", "inference.test.ts")];
 
-  // Minimal tsconfig: emit JS for the two modules under test only. The project
+  // Minimal tsconfig: emit JS for the modules under test only. The project
   // config is noEmit + Next plugin + path aliases, none of which apply here.
   writeFileSync(
     tsconfigPath,
@@ -75,14 +75,13 @@ try {
   // `node --test` loads the .js files as modules rather than CommonJS.
   writeFileSync(join(buildDir, "package.json"), JSON.stringify({ type: "module" }, null, 2));
 
-  const compiled = join(buildDir, "api.test.js");
+  const compiled = join(buildDir, "inference.test.js");
   if (!existsSync(compiled)) {
     console.error(`tsc reported success but ${compiled} is missing`);
     process.exit(1);
   }
 
-  // Bound the run: a regression that reintroduces an unbounded request would
-  // otherwise hang CI until the job timeout.
+  // Bound the run: a hung test would otherwise hang CI until the job timeout.
   const result = spawnSync(process.execPath, ["--test-timeout=30000", "--test", compiled], {
     cwd: frontendRoot,
     encoding: "utf8",

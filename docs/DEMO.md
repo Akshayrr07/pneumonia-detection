@@ -1,61 +1,29 @@
 # Demo & Run Instructions
 
-This document describes how to run the Pneumonia Detection system end to end, from local development to the deployed cloud environment.
+This document describes how to run the Pneumonia Detection system.
 
 ## Quick start
 
-### Option A — Run the backend locally and the frontend from the static export
+### Option A — Run the site locally
 
-This is the simplest path if you want to see the full system on your own machine.
-
-**1. Start the backend**
-
-From the repository root:
-
-```bash
-# Install backend deps
-pip install -r backend/requirements.txt
-
-# Set the required env vars
-export HF_BINARY_MODEL_ID=<huggingface-model-id>
-export HF_SUBTYPE_MODEL_ID=<huggingface-model-id>
-# Optional: export HF_TOKEN=<your-huggingface-token>
-
-# Start the API
-PYTHONPATH=. uvicorn backend.app:app --host 0.0.0.0 --port 8000 --reload
-```
-
-The API is now available at `http://localhost:8000`. The interactive API docs are at `http://localhost:8000/docs`.
-
-**2. Build and open the frontend**
-
-Build the frontend with the backend URL embedded before serving the static export:
+The site runs both models in the browser; no backend is needed. Copy the trained
+`binary.onnx` and `subtype.onnx` into `frontend/public/models/`, then:
 
 ```bash
 cd frontend
-NEXT_PUBLIC_BACKEND_URL=http://localhost:8000 npm run build
+npm ci
+npm run build
 cd out
 python3 -m http.server 3000
-# or: npx serve .
 ```
 
-`NEXT_PUBLIC_BACKEND_URL` is a build-time variable. If it is unset, the frontend falls back to the same origin. For local testing, either serve the backend on the same origin or rebuild with `NEXT_PUBLIC_BACKEND_URL=http://localhost:8000`; do not expect a runtime environment change to alter an already-built static bundle.
+Open `http://localhost:3000`, wait for **Models ready**, choose a chest X-ray
+(JPEG or PNG, ≤ 10 MB) and view the result card. The image is not uploaded.
+Without the model files the page reports that they are missing.
 
-Open `http://localhost:3000` in a browser. The frontend will attempt to call the backend at the URL embedded during that build. For local testing you either need:
+### Option B — Run the FastAPI backend with Docker
 
-- to run the backend on port 3000 behind a proxy, or
-- to rebuild the static export with `NEXT_PUBLIC_BACKEND_URL=http://localhost:8000`.
-
-**3. Make a prediction**
-
-1. Open the homepage.
-2. Upload a chest X-ray (JPEG or PNG, ≤ 10 MB).
-3. View the result card: primary prediction, confidence, subtype (if pneumonia was detected), and the medical disclaimer.
-4. If `LOCAL_MODEL_PATH` and `LOCAL_MODEL_NAME` are set in the backend env, a Grad-CAM heatmap overlay is also available.
-
-### Option B — Run with Docker
-
-This is the recommended path for a reproducible local or deployed environment.
+The backend is kept for API use. The site does not call it.
 
 ```bash
 # Build the image
@@ -65,7 +33,7 @@ docker build -t pneumonia-api:latest .
 docker run --rm -p 8000:8000 \
   -e HF_BINARY_MODEL_ID=<huggingface-model-id> \
   -e HF_SUBTYPE_MODEL_ID=<huggingface-model-id> \
-  -e HF_TOKEN=<optional-token> \
+  -e HF_TOKEN=<your-huggingface-token> \
   pneumonia-api:latest
 ```
 
@@ -83,13 +51,9 @@ The backend is then available at `http://localhost:8000`.
 
 ### Option C — Use the published frontend
 
-The frontend is deployed to Cloudflare Pages at:
-
-```
-https://pneumonia-detection-8fz.pages.dev
-```
-
-The backend is not yet deployed to a live host in this environment. To make the live frontend functional, deploy the backend container to a Docker-capable platform, set `NEXT_PUBLIC_BACKEND_URL` in the frontend **build** environment to the deployed backend URL, then rebuild and redeploy the frontend.
+The site is live at <https://pneumonia-detection-4jf.pages.dev>
+(educational demo, not a medical device; see `DEPLOYMENT.md`). `https://pneumonia-detection-8fz.pages.dev`
+is an earlier deployment outside this Cloudflare account.
 
 ## API demo with curl
 
@@ -133,16 +97,16 @@ Expected (when pneumonia is detected):
 
 When no pneumonia is detected, `subtype_prediction` and `subtype_confidence` are `null`.
 
-## Environment variables
+## Backend environment variables
 
-See `.env.example` at the repository root for the complete reference. The critical ones are:
+The site needs none. See `.env.example` at the repository root for the complete reference. The critical ones are:
 
 | Variable | Required | Purpose |
 |---|---|---|
 | `HF_BINARY_MODEL_ID` | Yes (for hosted path) | Hugging Face model id for Normal-vs-Pneumonia |
 | `HF_SUBTYPE_MODEL_ID` | Yes (for hosted path) | Hugging Face model id for Bacterial-vs-Viral |
-| `HF_TOKEN` | No | HF token if models are private; omit for public models |
-| `HF_API_BASE_URL` | No | Default: `https://api-inference.huggingface.co/models` |
+| `HF_TOKEN` | Yes | HF token; the router answers 401 without one |
+| `HF_API_BASE_URL` | No | Default: `https://router.huggingface.co/hf-inference/models` |
 | `PNEUMONIA_THRESHOLD` | No | Default: `0.5` |
 | `SUBTYPE_THRESHOLD` | No | Default: `0.5` |
 | `HF_REQUEST_TIMEOUT_SECONDS` | No | Default: `60` |
@@ -150,11 +114,10 @@ See `.env.example` at the repository root for the complete reference. The critic
 | `ALLOWED_ORIGINS` | No | CORS origins; unset = permissive for local dev |
 | `LOCAL_MODEL_PATH` | No | Path to a local checkpoint for Grad-CAM |
 | `LOCAL_MODEL_NAME` | No | Model architecture name for Grad-CAM (`resnet`, `mobilenet`, etc.) |
-| `NEXT_PUBLIC_BACKEND_URL` | Frontend build | Backend URL embedded in the static client bundle; rebuild after changing it |
 
 ## Safety and medical-use notice
 
-Do not use the demo with real patient data or identifiable medical images. Uploads may be processed or logged by the browser host, reverse proxy, hosting provider, and hosted model provider. This project is educational and research software, not a medical device, diagnosis, treatment recommendation, or triage tool. A qualified healthcare professional must review the original image and clinical context.
+Do not use the demo with real patient data or identifiable medical images. The site keeps the image on your device; images sent to the backend may be processed or logged by its host and the model provider. This project is educational and research software, not a medical device, diagnosis, treatment recommendation, or triage tool. A qualified healthcare professional must review the original image and clinical context.
 
 ## Frontend development
 
@@ -183,8 +146,8 @@ See `experiments/README.md` for how to run the legacy research scripts if you ha
 
 **`pipeline_ready: false` on `/health`** — usually missing or invalid `HF_BINARY_MODEL_ID` / `HF_SUBTYPE_MODEL_ID`, or a network issue reaching the Hugging Face Inference API.
 
+**Models unavailable on the site** — `binary.onnx` or `subtype.onnx` was not in `frontend/public/models/` at build time.
+
 **CORS errors in the browser** — set `ALLOWED_ORIGINS` on the backend to include the frontend origin, or leave it unset for permissive local development.
 
-**Grad-CAM not showing** — `LOCAL_MODEL_PATH` is not set or does not point to a valid checkpoint. The heatmap overlay is gated behind this env var by design.
-
-**Frontend cannot reach the backend** — check that `NEXT_PUBLIC_BACKEND_URL` was set in the **frontend build environment**, rebuild/redeploy the static frontend, and confirm the backend origin/CORS configuration. If the variable is unset, the frontend uses the same origin.
+**Grad-CAM not showing** — `LOCAL_MODEL_PATH` is not set or does not point to a valid checkpoint. This applies to the backend API only; the site has no heatmap.

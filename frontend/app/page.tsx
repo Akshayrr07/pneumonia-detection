@@ -2,33 +2,24 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { healthCheck, predict } from "./lib/api";
+import samples from "../public/samples/samples.json";
+import { percent } from "./lib/format";
+import { fileError } from "./lib/image";
+import { loadModels, predict } from "./lib/inference";
 import type { PredictResponse } from "./lib/types";
 
 const FILE_INPUT_ID = "chest-xray-file";
-const ACCEPTED_FILE_TYPES = ["image/jpeg", "image/png", "image/jpg"];
-const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
-
-/**
- * The API client may gain AbortSignal support independently of this UI. Keep the
- * optional third argument type-safe while allowing the current two-argument
- * implementation to ignore it at runtime until that client lands.
- */
-type PredictWithOptionalSignal = (
-  file: File,
-  onProgress?: (progress: number, stage: string) => void,
-  signal?: AbortSignal
-) => Promise<PredictResponse>;
-
 /**
  * Simple progress bar component.
  */
 function ProgressBar({
   value,
   label,
+  name = "Prediction progress",
 }: {
   value: number;
   label: string;
+  name?: string;
 }) {
   const boundedValue = Math.min(100, Math.max(0, Math.round(value)));
 
@@ -36,7 +27,7 @@ function ProgressBar({
     <div
       className="progress"
       role="progressbar"
-      aria-label="Prediction progress"
+      aria-label={name}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={boundedValue}
@@ -51,189 +42,85 @@ function ProgressBar({
   );
 }
 
-/**
- * Horizontal confidence bar for one label.
- */
-function ConfidenceBar({
-  label,
-  value,
-  color,
-  highlight,
-}: {
-  label: string;
-  value: number;
-  color: string;
-  highlight?: boolean;
-}) {
+/** One stage's two probabilities. */
+function Scores({ title, labels, data }: { title: string; labels: string[]; data: PredictResponse }) {
   return (
-    <div
-      className={`confidence-row ${highlight ? "confidence-row--highlight" : ""}`}
-    >
-      <span className="confidence-label">{label}</span>
-      <div className="confidence-track">
-        <div
-          className="confidence-fill"
-          style={{
-            width: `${Math.round(value * 100)}%`,
-            backgroundColor: color,
-          }}
-        />
-      </div>
-      <span className="confidence-value">{value.toFixed(2)}</span>
+    <div className="scores">
+      <p className="scores-title">{title}</p>
+      <dl>
+        {labels.map((label) => {
+          const value = data.probabilities[label] ?? 0;
+          return (
+            <div key={label} className="score">
+              <dt>{label}</dt>
+              <dd className="mono">{percent(value)}</dd>
+              <dd className="score-bar" aria-hidden="true">
+                <i style={{ width: `${(value * 100).toFixed(1)}%` }} />
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
     </div>
   );
 }
 
-/**
- * Result card shown after a successful prediction.
- */
-function ResultCard({ data }: { data: PredictResponse }) {
-  const primaryColor =
-    data.primary_prediction === "Pneumonia" ? "#dc2626" : "#16a34a";
+/** The report shown after a prediction. `truth` is set for the sample images only. */
+function ResultCard({ data, truth }: { data: PredictResponse; truth: string | null }) {
   const isPneumonia = data.primary_prediction === "Pneumonia";
+  const answer = data.subtype_prediction ?? data.primary_prediction;
 
   return (
     <div className="result-card">
-      <div className="result-primary">
-        <div className="result-badge" style={{ backgroundColor: primaryColor }}>
-          {data.primary_prediction}
-        </div>
-        <div className="result-confidence">
-          <span className="result-confidence-label">Confidence</span>
-          <span className="result-confidence-value">
-            {(data.primary_confidence * 100).toFixed(1)}%
-          </span>
-        </div>
-      </div>
+      <p className="field">Result</p>
+      <p className={`result-badge ${isPneumonia ? "result-badge--found" : ""}`}>
+        {data.primary_prediction}
+      </p>
+      <p className="result-confidence">
+        <span className="mono result-confidence-value">
+          {percent(data.primary_confidence)}
+        </span>{" "}
+        model confidence (not calibrated)
+      </p>
+
+      {truth && (
+        <p className={`truth ${truth === answer ? "" : "truth--wrong"}`}>
+          The dataset labels this image <strong>{truth}</strong>.{" "}
+          {truth === answer ? "The model agrees." : "The model is wrong here."}
+        </p>
+      )}
 
       {isPneumonia && (
         <div className="result-subtype">
-          <span className="result-subtype-label">Subtype</span>
-          <span
-            className="result-subtype-value"
-            style={{
-              color:
-                data.subtype_prediction === "Uncertain Pneumonia Subtype"
-                  ? "#d97706"
-                  : "#7c3aed",
-            }}
-          >
-            {data.subtype_prediction}
-          </span>
-          {data.subtype_confidence !== null && (
-            <span className="result-subtype-confidence">
-              ({(data.subtype_confidence * 100).toFixed(1)}%)
-            </span>
-          )}
+          <p>
+            <span className="field">Subtype</span>{" "}
+            <strong className="result-subtype-value">{data.subtype_prediction}</strong>{" "}
+            {data.subtype_confidence !== null && (
+              <span className="mono result-subtype-confidence">
+                {percent(data.subtype_confidence)}
+              </span>
+            )}
+          </p>
+          <p>
+            <strong>The bacterial/viral subtype is wrong in about 1 of 4 pneumonia cases.</strong>
+          </p>
         </div>
       )}
 
-      <div className="result-section">
-        <span className="result-section-title">Probabilities</span>
-        <div className="probabilities">
-          {(["Normal", "Pneumonia"] as const).map((label) => (
-            <ConfidenceBar
-              key={label}
-              label={label}
-              value={data.probabilities[label] ?? 0}
-              color={label === "Normal" ? "#16a34a" : "#dc2626"}
-              highlight={label === data.primary_prediction}
-            />
-          ))}
-          {isPneumonia && (
-            <>
-              <ConfidenceBar
-                label="Bacterial Pneumonia"
-                value={data.probabilities["Bacterial Pneumonia"] ?? 0}
-                color="#7c3aed"
-                highlight={
-                  data.subtype_prediction === "Bacterial Pneumonia"
-                }
-              />
-              <ConfidenceBar
-                label="Viral Pneumonia"
-                value={data.probabilities["Viral Pneumonia"] ?? 0}
-                color="#0891b2"
-                highlight={
-                  data.subtype_prediction === "Viral Pneumonia"
-                }
-              />
-            </>
-          )}
-        </div>
-      </div>
-
-      {/* Explainability heatmap */}
-      {data.heatmap_b64 && <HeatmapOverlay heatmapSrc={data.heatmap_b64} />}
+      <Scores title="Stage 1" labels={["Normal", "Pneumonia"]} data={data} />
+      {isPneumonia ? (
+        <Scores title="Stage 2" labels={["Bacterial Pneumonia", "Viral Pneumonia"]} data={data} />
+      ) : (
+        <p className="quiet small">Stage 2 (bacterial or viral) runs only when stage 1 finds pneumonia.</p>
+      )}
 
       <div className="disclaimer">
-        <span className="disclaimer-icon">⚠️</span>
         <p>{data.disclaimer}</p>
+        <p>
+          These models were tested only on images from the same sources as their training images
+          (children aged one to five, one hospital), so accuracy on other X-rays is unknown.
+        </p>
       </div>
-    </div>
-  );
-}
-
-/**
- * Heatmap overlay component that displays a Grad-CAM heatmap
- * composited over the original chest X-ray image.
- */
-function HeatmapOverlay({ heatmapSrc }: { heatmapSrc: string }) {
-  const [showHeatmap, setShowHeatmap] = useState(true);
-  const [heatmapLoaded, setHeatmapLoaded] = useState(false);
-
-  useEffect(() => {
-    if (heatmapSrc) {
-      const img = new Image();
-      img.onload = () => setHeatmapLoaded(true);
-      img.onerror = () => setHeatmapLoaded(false);
-      img.src = heatmapSrc;
-      return () => {
-        img.onload = null;
-        img.onerror = null;
-      };
-    }
-  }, [heatmapSrc]);
-
-  if (!heatmapSrc) {
-    return null;
-  }
-
-  return (
-    <div className="heatmap-section">
-      <div className="heatmap-header">
-        <span className="heatmap-title">Explainability Heatmap</span>
-        <label className="heatmap-toggle">
-          <input
-            type="checkbox"
-            checked={showHeatmap}
-            onChange={(e) => setShowHeatmap(e.target.checked)}
-          />
-          <span>Show heatmap</span>
-        </label>
-      </div>
-      <div className="heatmap-visual">
-        {heatmapLoaded ? (
-          // Native <img> is intentional: the source is a data URL generated by the API.
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={heatmapSrc}
-            alt="Grad-CAM heatmap overlaid on chest X-ray"
-            className={showHeatmap ? "heatmap-image" : "heatmap-image--hidden"}
-          />
-        ) : (
-          <div className="heatmap-loading">Loading heatmap...</div>
-        )}
-        {!showHeatmap && (
-          <div className="heatmap-placeholder">
-            Heatmap hidden &mdash; check the box above to reveal
-          </div>
-        )}
-      </div>
-      <p className="heatmap-caption">
-        Grad-CAM visualization highlights the regions of the X-ray that most
-        influenced the model&apos;s prediction. Red areas indicate higher importance.
-      </p>
     </div>
   );
 }
@@ -249,16 +136,16 @@ export default function Home() {
     "Choose a chest X-ray image to begin."
   );
   const [error, setError] = useState<string | null>(null);
-  const [pipelineReady, setPipelineReady] = useState<boolean | null>(null);
-  const [healthChecking, setHealthChecking] = useState(true);
-  const [healthError, setHealthError] = useState<string | null>(null);
+  const [modelsReady, setModelsReady] = useState(false);
+  const [modelProgress, setModelProgress] = useState(0);
+  const [modelStage, setModelStage] = useState("Downloading the models...");
+  const [modelError, setModelError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [sample, setSample] = useState<(typeof samples)[number] | null>(null);
+  const reportRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const healthRequestRef = useRef(0);
-  const predictionRequestRef = useRef(0);
   const previewUrlRef = useRef<string | null>(null);
   const activeRequestIdRef = useRef(0);
-  const requestControllerRef = useRef<AbortController | null>(null);
   const loadingRef = useRef(false);
   const fileRef = useRef<File | null>(null);
 
@@ -275,74 +162,34 @@ export default function Home() {
     };
   }, []);
 
-  const checkHealth = useCallback(async () => {
-    const requestId = ++healthRequestRef.current;
-    setHealthChecking(true);
-    setHealthError(null);
-    setPipelineReady(null);
-
-    try {
-      const health = await healthCheck();
-      if (requestId === healthRequestRef.current) {
-        setPipelineReady(health.pipeline_ready);
-      }
-    } catch (err) {
-      if (requestId !== healthRequestRef.current) {
-        return;
-      }
-      setPipelineReady(false);
-      setHealthError(err instanceof Error ? err.message : "Health check failed");
-    } finally {
-      if (requestId === healthRequestRef.current) {
-        setHealthChecking(false);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    // Health is a network read: kick it off from the effect but let the
-    // promise callbacks drive state so this body never calls setState directly.
-    const requestId = ++healthRequestRef.current;
-    void healthCheck()
-      .then((health) => {
-        if (requestId === healthRequestRef.current) {
-          setPipelineReady(health.pipeline_ready);
-        }
-      })
+  const startModels = useCallback(() => {
+    loadModels((percent, stage) => {
+      setModelProgress(percent);
+      setModelStage(stage);
+    })
+      .then(() => setModelsReady(true))
       .catch((err: unknown) => {
-        if (requestId === healthRequestRef.current) {
-          setPipelineReady(false);
-          setHealthError(
-            err instanceof Error ? err.message : "Health check failed"
-          );
-        }
-      })
-      .finally(() => {
-        if (requestId === healthRequestRef.current) {
-          setHealthChecking(false);
-        }
+        setModelError(err instanceof Error ? err.message : "Model loading failed");
       });
-
-    return () => {
-      if (healthRequestRef.current === requestId) {
-        healthRequestRef.current += 1;
-      }
-    };
   }, []);
 
+  useEffect(() => startModels(), [startModels]);
+
+  // On narrow screens the report sits below the film; bring it into view.
   useEffect(() => {
-    return () => {
-      predictionRequestRef.current += 1;
-    };
-  }, []);
+    if (result) reportRef.current?.scrollIntoView({ block: "nearest" });
+  }, [result]);
 
-  /**
-   * Cancel any in-flight prediction when the page is left.
-   */
+  function retryModels() {
+    setModelError(null);
+    setModelProgress(0);
+    startModels();
+  }
+
+  /** Ignore a prediction that finishes after the page is left. */
   useEffect(() => {
     return () => {
       activeRequestIdRef.current++;
-      requestControllerRef.current?.abort();
     };
   }, []);
 
@@ -356,18 +203,9 @@ export default function Home() {
     }
   }
 
-  /**
-   * Invalidate callbacks from a superseded request and cancel its network work
-   * when the API client supports AbortSignal.
-   */
-  function invalidateActiveRequest() {
-    activeRequestIdRef.current += 1;
-    requestControllerRef.current?.abort();
-    requestControllerRef.current = null;
-  }
-
+  /** Ignore callbacks from a superseded prediction. */
   function cancelActiveRequest() {
-    invalidateActiveRequest();
+    activeRequestIdRef.current += 1;
     loadingRef.current = false;
     setLoading(false);
   }
@@ -375,6 +213,7 @@ export default function Home() {
   function clearSelectedFile() {
     cancelActiveRequest();
     fileRef.current = null;
+    setSample(null);
     setFile(null);
     setResult(null);
     setError(null);
@@ -392,16 +231,6 @@ export default function Home() {
     resetFileInput();
   }
 
-  function validateSelectedFile(selected: File): string | null {
-    if (!ACCEPTED_FILE_TYPES.includes(selected.type)) {
-      return `Unsupported file type: ${selected.type || "unknown"}. Please upload a JPG or PNG image.`;
-    }
-    if (selected.size > MAX_FILE_SIZE_BYTES) {
-      return `File too large: ${(selected.size / 1024 / 1024).toFixed(2)} MB. Maximum is 10 MB.`;
-    }
-    return null;
-  }
-
   /**
    * Apply a file from either the native picker or a real drop event.
    */
@@ -411,7 +240,7 @@ export default function Home() {
       return;
     }
 
-    const validationError = validateSelectedFile(selected);
+    const validationError = fileError(selected);
     if (validationError) {
       clearSelectedFile();
       setError(validationError);
@@ -427,6 +256,7 @@ export default function Home() {
     const nextPreview = URL.createObjectURL(selected);
     previewUrlRef.current = nextPreview;
     fileRef.current = selected;
+    setSample(null);
     setFile(selected);
     setError(null);
     setResult(null);
@@ -497,7 +327,7 @@ export default function Home() {
   }
 
   /**
-   * Submit the selected file to the backend.
+   * Analyze the selected file in this browser.
    */
   async function onPredict() {
     const selectedFile = fileRef.current;
@@ -507,8 +337,6 @@ export default function Home() {
 
     cancelActiveRequest();
     const requestId = activeRequestIdRef.current;
-    const requestController = new AbortController();
-    requestControllerRef.current = requestController;
     loadingRef.current = true;
     setLoading(true);
     setError(null);
@@ -526,18 +354,8 @@ export default function Home() {
     };
 
     try {
-      // The current API client remains contract-compatible with two arguments;
-      // the optional signal is forwarded when the cancellable client is merged.
-      const cancellablePredict = predict as unknown as PredictWithOptionalSignal;
-      const data = await cancellablePredict(
-        selectedFile,
-        onProgress,
-        requestController.signal
-      );
-      if (
-        requestId !== activeRequestIdRef.current ||
-        requestController.signal.aborted
-      ) {
+      const data = await predict(selectedFile, onProgress);
+      if (requestId !== activeRequestIdRef.current) {
         return;
       }
       setResult(data);
@@ -545,10 +363,7 @@ export default function Home() {
       setProgressLabel("Complete");
       setStatusMessage("Prediction complete.");
     } catch (err) {
-      if (
-        requestId !== activeRequestIdRef.current ||
-        requestController.signal.aborted
-      ) {
+      if (requestId !== activeRequestIdRef.current) {
         return;
       }
       const message = err instanceof Error ? err.message : "Prediction failed";
@@ -557,10 +372,30 @@ export default function Home() {
       setStatusMessage(message);
     } finally {
       if (requestId === activeRequestIdRef.current) {
-        requestControllerRef.current = null;
         loadingRef.current = false;
         setLoading(false);
       }
+    }
+  }
+
+  /** Load a test-split sample through the same path as a chosen file, then analyze it. */
+  async function onSample(chosen: (typeof samples)[number]) {
+    // Drop the old result at once and reset the input, so the same own file can be picked again.
+    clearSelectedFile();
+    const requestId = activeRequestIdRef.current;
+    const name = `${chosen.id}.jpeg`;
+    try {
+      const response = await fetch(`/samples/${name}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const blob = await response.blob();
+      if (requestId !== activeRequestIdRef.current) return;
+      applySelectedFile(new File([blob], name, { type: "image/jpeg" }));
+      setSample(chosen);
+      await onPredict();
+    } catch {
+      if (requestId !== activeRequestIdRef.current) return;
+      clearSelectedFile();
+      setError("The sample image could not be loaded.");
     }
   }
 
@@ -575,217 +410,230 @@ export default function Home() {
   }
 
   return (
-    <main className="page">
-      <header className="header">
-        <h1 className="header-title">
-          🫁 Pneumonia Detection
-        </h1>
-        <p className="header-subtitle">
-          Upload a chest X-ray for hierarchical AI analysis.
+    <>
+      <div className="intro">
+        <h1>Check a chest X-ray for pneumonia with two small neural networks</h1>
+        <p>
+          Your image stays on this device.{" "}
+          <span className="wide-only">
+            Both models are downloaded to your browser and run there; the image and the result are
+            never uploaded or stored.
+          </span>{" "}
+          This is a research demo<span className="wide-only"> trained on X-rays of young children</span>,
+          not a medical device.
         </p>
-      </header>
-
-      {/* Health / connectivity indicator */}
-      <div
-        className="connectivity"
-        role="status"
-        aria-live="polite"
-        aria-atomic="true"
-      >
-        {pipelineReady === null ? (
-          <span className="connectivity-status connectivity-status--checking">
-            {healthChecking
-              ? "Checking backend..."
-              : "Backend status not checked"}
-          </span>
-        ) : pipelineReady ? (
-          <span className="connectivity-status connectivity-status--ok">
-            Backend ready
-          </span>
-        ) : (
-          <div className="connectivity-status connectivity-status--error">
-            <span>
-              Backend unavailable
-              {healthError ? `: ${healthError}` : "."}
-            </span>
-            <button
-              type="button"
-              className="retry-button"
-              onClick={() => void checkHealth()}
-              disabled={healthChecking}
-            >
-              {healthChecking ? "Retrying..." : "Retry health check"}
-            </button>
-          </div>
-        )}
       </div>
 
-      {/* Upload area */}
-      <section className="upload-section" aria-labelledby="upload-heading">
-        <h2 id="upload-heading" className="visually-hidden">
-          Upload a chest X-ray
+      <section className="analyser" aria-labelledby="analyser-heading">
+        <h2 id="analyser-heading" className="visually-hidden">
+          Analyzer
         </h2>
-        <div
-          className={`dropzone ${file ? "dropzone--filled" : ""} ${isDragging ? "dropzone--dragging" : ""}`}
-          onDragEnter={onDragEnter}
-          onDragOver={onDragOver}
-          onDragLeave={onDragLeave}
-          onDrop={onDrop}
-          aria-disabled={loading}
-        >
-          <label className="dropzone-label" htmlFor={FILE_INPUT_ID}>
-            {preview ? (
-              /* Native <img> is intentional for local blob URL previews. */
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                className="preview-image"
-                src={preview}
-                alt="Uploaded X-ray preview"
-              />
-            ) : (
-              <>
-                <span
-                  className="dropzone-icon"
-                  aria-hidden="true"
-                >
-                  📤
-                </span>
-                <span className="dropzone-text">
-                  {loading
-                    ? "Analyzing selected image..."
-                    : "Choose or drop a chest X-ray image here"}
-                </span>
-                <span className="dropzone-hint">
-                  JPG, JPEG, or PNG — up to 10 MB
-                </span>
-              </>
-            )}
-          </label>
-          <input
-            ref={fileInputRef}
-            id={FILE_INPUT_ID}
-            type="file"
-            accept="image/jpeg,image/png,image/jpg"
-            onChange={onFileChange}
-            className="file-input"
-            disabled={loading}
-            aria-label="Chest X-ray image"
-            aria-busy={loading}
-            aria-describedby="upload-help upload-privacy"
-          />
-          <span id="upload-help" className="visually-hidden">
-            Use the file picker or drag and drop. Supported formats are JPG, JPEG,
-            and PNG, with a maximum size of 10 megabytes.
-          </span>
-          {preview && (
-            <button
-              className="remove-button"
-              onClick={onRemove}
-              type="button"
-              disabled={loading}
-              aria-label="Remove selected image"
-            >
-              Remove
-            </button>
-          )}
-        </div>
 
-        <div
-          id="upload-status"
-          className="visually-hidden"
-          role="status"
-          aria-live="polite"
-          aria-atomic="true"
-        >
-          {statusMessage}
-        </div>
-        {error && (
+        <div className="viewer">
           <div
-            className="error-banner"
-            role="alert"
-            aria-live="assertive"
+            className={`dropzone ${file ? "dropzone--filled" : ""} ${isDragging ? "dropzone--dragging" : ""}`}
+            onDragEnter={onDragEnter}
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onDrop={onDrop}
+            aria-disabled={loading}
           >
-            {error}
-          </div>
-        )}
-
-        {file && !loading && !result && (
-          <button
-            className="predict-button"
-            onClick={onPredict}
-            disabled={pipelineReady === false}
-            aria-describedby="upload-status"
-          >
-            Analyze Image
-          </button>
-        )}
-
-        {loading && (
-          <>
-            <button
-              className="predict-button predict-button--disabled"
-              type="button"
-              disabled
-            >
-              Analyzing...
-            </button>
-            <ProgressBar
-              value={progress}
-              label={progressLabel || statusMessage || "Processing image..."}
+            <label className="dropzone-label" htmlFor={FILE_INPUT_ID}>
+              {preview ? (
+                /* Native <img> is intentional for local blob URL previews. */
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img className="preview-image" src={preview} alt="Selected chest X-ray" />
+              ) : (
+                <>
+                  <span className="dropzone-text">Choose or drop a chest X-ray</span>
+                  <span className="dropzone-hint">JPG or PNG, up to 10 MB. It is not uploaded.</span>
+                  <span className="dropzone-hint">Avoid patient-identifiable images.</span>
+                </>
+              )}
+            </label>
+            <input
+              ref={fileInputRef}
+              id={FILE_INPUT_ID}
+              type="file"
+              accept="image/jpeg,image/png,image/jpg"
+              onChange={onFileChange}
+              className="file-input"
+              disabled={loading}
+              aria-label="Chest X-ray image"
+              aria-busy={loading}
+              aria-describedby="upload-help"
             />
-          </>
-        )}
+            <span id="upload-help" className="visually-hidden">
+              Use the file picker or drag and drop. Supported formats are JPG, JPEG, and PNG, with a
+              maximum size of 10 megabytes.
+            </span>
+            {preview && (
+              <button
+                className="remove-button"
+                onClick={onRemove}
+                type="button"
+                disabled={loading}
+                aria-label="Remove selected image"
+              >
+                Remove
+              </button>
+            )}
+          </div>
 
-        <aside
-          id="upload-privacy"
-          className="privacy-notice"
-          aria-label="Privacy and data transfer"
-        >
-          <h2 className="privacy-title">Privacy and data transfer</h2>
-          <p>
-            When you choose <strong>Analyze Image</strong>, the image is sent from
-            your browser to this application&apos;s configured backend. The backend
-            is designed to process requests without persistently storing the image
-            or prediction, but configured third-party model services may apply
-            their own retention and processing terms. Do not upload
-            patient-identifiable images or protected health information.
-          </p>
-        </aside>
+          <div className="samples">
+            <h3 id="samples-heading">No X-ray to hand? Try one from the test set</h3>
+            <ul aria-labelledby="samples-heading">
+              {samples.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => onSample(item)}
+                    disabled={!modelsReady || loading}
+                    aria-pressed={sample?.id === item.id}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={`/samples/${item.id}.thumb.jpeg`} alt="" width={120} height={90} />
+                    <span>
+                      <span className="visually-hidden">Analyze sample {item.id}, labelled </span>
+                      {item.label.replace(" Pneumonia", "")}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <p className="quiet small">
+              The label under each is the dataset&apos;s. Picked by a fixed rule before any
+              prediction: the two test images per class with the lowest file hash. Metadata removed.
+              From Kermany, Zhang and Goldbaum,{" "}
+              <a href="https://data.mendeley.com/datasets/rscbjbr9sj/3">Mendeley Data</a>,{" "}
+              <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+            </p>
+          </div>
+        </div>
+
+        <div className="report" ref={reportRef}>
+          {/* Model download status */}
+          <div className="connectivity" role="status" aria-live="polite">
+            {modelError ? (
+              <div className="connectivity-status connectivity-status--error">
+                <span>Models unavailable: {modelError}</span>
+                <button type="button" className="button button--quiet" onClick={retryModels}>
+                  Retry
+                </button>
+              </div>
+            ) : modelsReady ? (
+              <span className="connectivity-status connectivity-status--ok">
+                Models ready, running on this device
+              </span>
+            ) : (
+              <div className="connectivity-status connectivity-status--checking">
+                <span>
+                  {modelStage} <span className="mono">{modelProgress}%</span>
+                </span>
+                <ProgressBar value={modelProgress} label={modelStage} name="Model download" />
+              </div>
+            )}
+          </div>
+
+          <div
+            id="upload-status"
+            className="visually-hidden"
+            role="status"
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            {statusMessage}
+          </div>
+          {error && (
+            <div className="error-banner" role="alert" aria-live="assertive">
+              {error}
+            </div>
+          )}
+
+          {!result && !loading && (
+            <div className="report-empty">
+              <p className="field">Result</p>
+              <p className="quiet">
+                {file
+                  ? modelsReady
+                    ? "Image selected. Analyze it to see the result."
+                    : "Image selected. Waiting for the models to finish loading."
+                  : "Nothing analyzed yet. Choose an image or a sample."}
+              </p>
+              <button
+                type="button"
+                className="button"
+                onClick={onPredict}
+                disabled={!modelsReady}
+                hidden={!file}
+                aria-describedby="upload-status"
+              >
+                Analyze image
+              </button>
+              {/* A blank report, so the panel shows what an analysis returns. */}
+              <dl className="blank" aria-hidden="true">
+                {["Normal or pneumonia", "Model confidence", "Bacterial or viral, if pneumonia"].map(
+                  (field) => (
+                    <div key={field}>
+                      <dt>{field}</dt>
+                      <dd>—</dd>
+                    </div>
+                  )
+                )}
+              </dl>
+            </div>
+          )}
+
+          {loading && (
+            <div className="report-empty">
+              <p className="field">Result</p>
+              <p>Analyzing…</p>
+              <ProgressBar
+                value={progress}
+                label={progressLabel || statusMessage || "Processing image..."}
+              />
+            </div>
+          )}
+
+          {result && <ResultCard data={result} truth={sample?.label ?? null} />}
+        </div>
       </section>
 
-      <aside className="privacy-notice" aria-label="Privacy and data transfer">
-        <h2 className="privacy-title">Privacy and data transfer</h2>
-        <p>
-          When you choose <strong>Analyze Image</strong>, the selected image is
-          sent from your browser to this application&apos;s configured backend.
-          The production hosted-model path may then process it with a
-          third-party model provider (such as Hugging Face). Do not upload
-          patient-identifiable images or protected health information.
+      <section className="band" aria-labelledby="accuracy-heading">
+        <h2 id="accuracy-heading">How accurate is it?</h2>
+        <p className="lede">
+          Measured once on 884 test images from patients the models did not train on.
         </p>
+        <dl className="figures">
+          <div>
+            <dt>Finds pneumonia or normal</dt>
+            <dd className="big mono">97.40%</dd>
+            <dd>
+              accuracy. It caught 98.90% of pneumonia images (sensitivity) and cleared 93.50% of normal
+              ones (specificity). Always guessing “pneumonia” would score 72.17%.
+            </dd>
+          </div>
+          <div>
+            <dt>Names bacterial or viral</dt>
+            <dd className="big big--weak mono">77.12%</dd>
+            <dd>
+              accuracy, so the subtype is wrong in about 1 of 4 pneumonia cases. Always guessing
+              “bacterial” would score 65.20%.
+            </dd>
+          </div>
+          <div>
+            <dt>Both stages together</dt>
+            <dd className="big mono">81.11%</dd>
+            <dd>of images get the right one of three answers.</dd>
+          </div>
+        </dl>
         <p>
-          The backend is intended to process the request without persistently
-          storing the image or prediction. The image is not sent to a third
-          party by the browser, but the provider&apos;s retention and processing
-          terms still apply. Remove the image and avoid using this demo for
-          clinical decisions.
+          The test images come from the same sources as the training images, so none of this shows how
+          the models do on other hospitals, machines or ages.{" "}
+          <Link href="/research/">See intervals, confusion matrices and training curves</Link> or{" "}
+          <Link href="/how-it-works/">read how it was built</Link>.
         </p>
-      </aside>
-
-      {/* Result */}
-      {result && <ResultCard data={result} />}
-
-      {/* Footer */}
-      <footer className="footer">
-        <div className="footer-inner">
-          <p>
-            Powered by a hierarchical classification pipeline: Normal vs Pneumonia,
-            then Bacterial vs Viral subtype.
-          </p>
-          <Link href="/research" className="footer-link">
-            View research results
-          </Link>
-        </div>
-      </footer>
-    </main>
+      </section>
+    </>
   );
 }

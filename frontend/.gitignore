@@ -18,6 +18,8 @@
 # next.js
 /.next/
 /out/
+# copied from node_modules by scripts/copy-ort.mjs
+/public/ort/
 
 # production
 /build

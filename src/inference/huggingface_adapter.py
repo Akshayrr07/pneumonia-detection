@@ -221,7 +221,7 @@ class HuggingFaceImageClassifier:
         self,
         model_id: str,
         token: Optional[str] = None,
-        api_base_url: str = "https://api-inference.huggingface.co/models",
+        api_base_url: str = "https://router.huggingface.co/hf-inference/models",
         timeout_seconds: int = 60,
         label_map: Optional[Mapping[str, str]] = None,
         expected_labels: Optional[Sequence[str]] = None,

@@ -4,18 +4,16 @@ from .resnet import get_resnet18
 from .densenet import get_densenet
 
 
-def get_model(model_name, num_classes=3, freeze=False):
-
-
-
+def get_model(model_name, num_classes=3, freeze=False, pretrained=False):
+    # densenet always starts from ImageNet weights; ``pretrained`` covers the rest.
     if model_name == "mobilenet":
-        return get_mobilenet(num_classes, freeze)
+        return get_mobilenet(num_classes, freeze, pretrained)
 
     elif model_name == "efficientnet":
-        return get_efficientnet(num_classes, freeze)
+        return get_efficientnet(num_classes, freeze, pretrained)
 
     elif model_name == "resnet":
-        return get_resnet18(num_classes, freeze)
+        return get_resnet18(num_classes, freeze, pretrained)
 
     elif model_name == "densenet":
         return get_densenet(num_classes, freeze)

@@ -33,21 +33,19 @@ Pull requests from forks still run CI, but auto-merge is skipped.
 - `npm ci` for deterministic dependency installation.
 - ESLint with zero warnings allowed.
 - `next typegen` followed by `tsc --noEmit`.
-- Next.js production build.
+- `npm run test:api`: upload checks, resize and two-stage hierarchy.
+- Next.js production build (no model files needed).
 - `npm audit` at the high-severity threshold.
-
-There is currently no separate frontend unit-test suite, so the frontend gate
-consists of lint, type checking, build, and dependency audit.
 
 ### Docker image
 
-- Builds the production backend image.
+- Builds the backend image.
 - Starts the image and verifies `GET /health` responds successfully.
 
 The required status-check names are:
 
 - `Frontend (clean install, lint, typecheck, build)`
-- `Python (compile, phase tests, dependency audit)`
+- `Python (compile, tests, dependency audit)`
 - `Docker image`
 - `frontend` (the separate clean-build workflow)
 

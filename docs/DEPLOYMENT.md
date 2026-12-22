@@ -1,72 +1,124 @@
 # Deployment Notes
 
-This document describes the deployment artifacts and configuration included in the repository.
+The site is a static Next.js export on Cloudflare Pages. Both models run in the
+visitor's browser with ONNX Runtime Web (CPU WASM, one thread). There is no
+backend, no secret and no environment variable, and the X-ray never leaves the
+device.
 
-## Deployment Goals
+**Production:** <https://pneumonia-detection-4jf.pages.dev> (Pages project `pneumonia-detection`,
+production branch `main`, direct upload, free plan; first deployed 2026-12-22).
+`https://pneumonia-detection-8fz.pages.dev` is an earlier deployment outside this Cloudflare account;
+do not deploy to it.
 
-The documented deployment shape separates the application from the model-serving layer:
+This is a research demo, not a medical device. The models were tested only on images
+from the training sources; do not invite real patient images.
 
-- frontend hosted in the cloud
-- backend hosted on a Docker-capable cloud or local host
-- trained model checkpoints hosted and managed through Hugging Face
-- Docker available for local and portable backend execution
+## What you need
 
-This keeps the repository lightweight and avoids committing large model or dataset files.
+- Node 22.
+- The trained `binary.onnx` and `subtype.onnx` from `main.py --task export`
+  (fp32, opset 17, `input` 1x3x224x224, `logits` 1x2), with its `SHA256SUMS`
+  and `metrics.json`.
+- The ID of the Cloudflare account that will own the site. Set it explicitly:
+  with more than one account, Wrangler may otherwise pick or prompt.
+- Cloudflare Pages Free is enough: 25 MiB per file, and static requests are free.
 
-## Model Hosting
+## Deploy
 
-Model checkpoints are hosted on Hugging Face in the documented deployment design. The repository does not include hosted repositories or checkpoints; the application backend calls the hosted model layer rather than loading weights inside the frontend.
-
-A production hosted model layer should include:
-
-- binary Normal-vs-Pneumonia checkpoint
-- subtype Bacterial-vs-Viral checkpoint
-- class label metadata
-- preprocessing metadata
-- validation metrics
-- model version information
-
-## Frontend Hosting
-
-The documented frontend target is Cloudflare Pages. It is suitable for the lightweight upload-and-results static interface.
-
-The frontend should not contain model credentials or model-serving logic. It should only call the backend API.
-
-## Backend Hosting
-
-The repository includes a FastAPI Python backend responsible for:
-
-- receiving image uploads
-- validating files
-- preprocessing images
-- calling the hosted model layer
-- applying hierarchical prediction logic
-- returning structured JSON
-
-The documented backend path is the Docker deployment. A serverless worker would require a separate compatibility review and is not assumed by this repository.
-
-## Docker Support
-
-Docker support is included for backend portability. A Dockerized backend allows the API to run consistently across:
-
-- local development machines
-- cloud virtual machines
-- container platforms
-- demos and evaluation environments
-
-Included Docker artifacts:
-
-```text
-Dockerfile
-docker-compose.yml
-.dockerignore
-```
-
-Local command shape:
+Run from `frontend/`.
 
 ```bash
-docker compose up --build
+# 1. Add the models. They are gitignored (*.onnx), so keep your own copies.
+mkdir -p public/models
+cp ../outputs/binary.onnx ../outputs/subtype.onnx public/models/
+
+# 2. After reviewing metrics.json, approve these exact files: put their lines
+#    in models.sha256 (replacing older ones) and commit that change.
+grep '\.onnx$' ../outputs/SHA256SUMS
+
+# 3. Build and check. Do not deploy if the check fails.
+npm ci
+npm run build
+npm run check:deploy
 ```
+
+`check:deploy` fails if a model is missing, is not listed in `models.sha256`
+(a stand-in from untrained weights gives random diagnoses), or any file in `out/`
+exceeds 25 MiB. A plain `npm run build` passes without models, so CI does too.
+
+Before the first release, also compare the browser's probabilities with the
+export's `fixtures/` for a few images (see [Browser and Python parity](#browser-and-python-parity)).
+
+```bash
+# 4. Sign in and pin the account.
+npx wrangler login
+npx wrangler whoami                 # lists account IDs
+export CLOUDFLARE_ACCOUNT_ID=<account id>
+npx wrangler pages project list
+```
+
+### Redeploy
+
+The project exists. `pneumonia-detection` is also the name of the earlier project
+in another account, so never run this without the account ID set to the account
+that owns the production URL above.
+
+```bash
+npx wrangler pages deploy out --project-name pneumonia-detection --branch main --commit-dirty=true
+```
+
+Any other `--branch` value creates a preview instead of replacing production.
+`--commit-dirty=true` only silences the warning about uncommitted files. Do not
+connect the project to Git: a Git build has no models.
+
+Creating a new project with Wrangler 4.136.3 needed
+`npx wrangler pages project create <name> --production-branch main --force`;
+without `--force` it tried to deploy a Worker instead and failed.
+
+### Smoke test
+
+Open the site and wait for **Models ready**. Analyze one Normal and one Pneumonia
+image, and confirm in the browser's network tab that no request carries the
+image. Repeat once on a phone.
+
+## Rollback
+
+In the dashboard: Workers & Pages > the project > Deployments > pick the last good
+production deployment > **Rollback to this deployment**. Wrangler has no Pages
+rollback command. The first deployment has nothing to roll back to. To rebuild an
+older release, check out its commit, copy in the model files whose hashes its
+`models.sha256` lists, and rerun the build, check and deploy steps.
+
+## Browser and Python parity
+
+`app/lib/image.ts` reproduces `src/data/transforms.py` on raw pixels, including
+Pillow's antialiased bilinear resize, and ignores EXIF orientation and ICC colour profiles as PIL does.
+
+- Synthetic PNG inputs matched Python exactly in Chromium and WebKit.
+- Trained models, 66 real test JPEGs (6 fixtures and 60 picked by seed, 61
+  greyscale and 5 RGB): Chromium inputs matched exactly and probabilities were
+  within 7e-6. WebKit decodes JPEG differently: inputs differed by up to 3
+  levels of 255 and probabilities by up to 0.053, with no changed decision. A
+  borderline image can still be decided differently in Safari.
+- ICC colour profiles are stripped before decoding, as PIL ignores them. Without
+  this, WebKit differed by 20 levels on 19 of the 66 images.
+- Transparent PNGs, 16-bit PNGs and CMYK JPEGs were not compared and may differ.
+
+The upload limits are the backend's: JPEG or PNG, 10 MB, 8192 x 8192, 40 million
+pixels, one frame.
+
+## Limits
+
+- The first visit downloads about 34 MiB, about 22 MiB compressed.
+- The model files are publicly downloadable.
+- No Grad-CAM heatmap.
+
+## Unused alternative: container backend
+
+The FastAPI backend (`backend/`, `Dockerfile`, `docker compose up --build`) still
+runs locally but the site does not call it. It only calls Hugging Face hosted
+models, and `hf-inference` does not serve newly uploaded custom checkpoints, so it
+cannot serve the models above. See `backend/README.md`.
 
 ## Dependency and installation policy
 
@@ -102,75 +154,9 @@ Platform-specific lock output may include CUDA dependencies when resolving for
 a Linux target. Review the generated lock for the deployment platform before
 using it in an image or worker.
 
-## Environment Variables
-
-The backend should use environment variables for deployment-specific settings:
-
-```text
-HF_TOKEN=
-HF_BINARY_MODEL_ID=
-HF_SUBTYPE_MODEL_ID=
-HF_API_BASE_URL=https://api-inference.huggingface.co/models
-PNEUMONIA_THRESHOLD=
-SUBTYPE_THRESHOLD=
-HF_REQUEST_TIMEOUT_SECONDS=
-PREDICTION_DEADLINE_SECONDS=
-INFERENCE_MAX_CONCURRENCY=
-INFERENCE_WORKERS=
-INFERENCE_RATE_LIMIT_PER_SECOND=
-ALLOWED_ORIGINS=
-UPLOAD_MAX_SIZE_MB=
-MAX_IMAGE_WIDTH=
-MAX_IMAGE_HEIGHT=
-MAX_IMAGE_PIXELS=
-MAX_IMAGE_FRAMES=
-APP_ENV=production
-
-# Optional local-model explainability
-LOCAL_MODEL_PATH=
-LOCAL_MODEL_NAME=resnet
-
-# Frontend build-time variable; set before `npm run build`/deployment build
-NEXT_PUBLIC_BACKEND_URL=
-```
-
-`/live` is the process liveness probe. `/ready` is the traffic readiness probe
-and must return HTTP `503` with `pipeline_ready: false` until the inference
-pipeline is initialized. Docker and Compose healthchecks use `/ready` and
-require `pipeline_ready: true`.
-
-Secrets must not be committed to GitHub.
-
-`HF_API_BASE_URL` is the model endpoint base, not the general Hugging Face API
-host; the current adapter appends the model ID, so its default is
-`https://api-inference.huggingface.co/models`. `NEXT_PUBLIC_BACKEND_URL` is
-inlined into the static frontend bundle at build time. Set it before the
-frontend build, rebuild after changing it, and never place secrets in a
-`NEXT_PUBLIC_*` value.
-
-Do not place real patient images or credentials in a public deployment. Review
-request logging, retention, access control, and the hosted model provider's
-data handling before processing health data. The application is educational
-and research software, not a medical device or diagnostic service.
-
-## Target Cloud Layout
-
-```text
-Cloudflare Pages
-  |
-  v
-React / Next.js frontend
-  |
-  v
-Python backend API
-  |
-  v
-Hugging Face hosted model checkpoints
-```
-
 ## References
 
-- Hugging Face image-classification inference documentation: https://huggingface.co/docs/inference-providers/tasks/image-classification
-- Hugging Face custom inference handler documentation: https://huggingface.co/docs/inference-endpoints/guides/custom_handler
-- Cloudflare React Pages documentation: https://developers.cloudflare.com/pages/framework-guides/deploy-a-react-site/
-- Cloudflare Python Workers documentation: https://developers.cloudflare.com/workers/languages/python/
+- Cloudflare Pages limits: https://developers.cloudflare.com/pages/platform/limits/
+- Direct upload: https://developers.cloudflare.com/pages/get-started/direct-upload/
+- Rollbacks: https://developers.cloudflare.com/pages/configuration/rollbacks/
+- ONNX Runtime Web: https://onnxruntime.ai/docs/tutorials/web/
