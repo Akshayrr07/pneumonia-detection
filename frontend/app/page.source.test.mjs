@@ -67,3 +67,15 @@ test("upload flow includes a truthful privacy notice", () => {
   assert.match(source, /not a medical device/);
   assert.doesNotMatch(source, /backend/i);
 });
+
+test("headline figures match the training run's metrics.json", async () => {
+  const metrics = JSON.parse(await readFile(new URL("./data/metrics.json", import.meta.url), "utf8"));
+  const shown = [
+    metrics.binary.accuracy,
+    metrics.binary.sensitivity,
+    metrics.binary.specificity,
+    metrics.subtype.accuracy,
+    metrics.end_to_end.accuracy,
+  ];
+  for (const value of shown) assert.ok(source.includes(`${(value * 100).toFixed(2)}%`), String(value));
+});
