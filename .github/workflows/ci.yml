@@ -110,10 +110,12 @@ jobs:
           PYTHONPATH=. .venv-backend/bin/python backend/test_phase7.py
 
       - name: Audit backend constraints
-        run: uvx pip-audit --strict --no-deps -r backend/constraints.txt --progress-spinner off
+        # CVE-2026-137940: ImageMath is unused here, no fixed Pillow release exists, remove when one does.
+        run: uvx pip-audit --strict --no-deps -r backend/constraints.txt --progress-spinner off --ignore-vuln CVE-2026-137940
 
       - name: Audit research lock
-        run: uvx pip-audit --strict --no-deps -r requirements-research.lock --progress-spinner off
+        # CVE-2026-137940: ImageMath is unused here, no fixed Pillow release exists, remove when one does.
+        run: uvx pip-audit --strict --no-deps -r requirements-research.lock --progress-spinner off --ignore-vuln CVE-2026-137940
 
   docker:
     name: Docker image
