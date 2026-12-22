@@ -148,11 +148,11 @@ This is preferred over a single three-class classifier because the binary pneumo
 
 ### Hosted Model Layer
 
-The deployment design hosts models on Hugging Face. Model repositories and checkpoints are not included in this repository; the application backend calls the configured hosted model layer and handles orchestration, preprocessing, thresholds, and response formatting.
+The site runs two ONNX models in the visitor's browser (see `DEPLOYMENT.md`). The unused backend's design hosts models on Hugging Face. Model repositories and checkpoints are not included in this repository; the application backend calls the configured hosted model layer and handles orchestration, preprocessing, thresholds, and response formatting.
 
 ### Cloud Application Layer
 
-The repository includes a Next.js frontend and a FastAPI Python backend. Cloudflare Pages is the documented frontend host; the backend is containerized for portable deployment. A live backend still requires deployment-specific configuration and network access.
+The repository includes a Next.js frontend and a FastAPI Python backend. Cloudflare Pages is the documented host for the static site; the backend is kept, containerized, and not used by it.
 
 ### Dataset Handling
 
@@ -483,7 +483,7 @@ Historical tasks:
 ## Known Issues To Address
 
 - Current split CSVs use portable relative, forward-slash paths; any local regeneration must preserve that format.
-- Trained `.pt` checkpoints are not present in the repository; the hosted production path still requires model repositories and credentials that are not shipped here.
+- Trained `.pt` checkpoints are not present in the repository; the backend's hosted path still requires model repositories and credentials that are not shipped here.
 - Legacy research scripts are retained with a compatibility shim and should not be treated as production code.
 - The Streamlit app is a legacy local demo; the production frontend is the Next.js app.
 

@@ -8,24 +8,15 @@ This project is organized as a research-to-production AI system for pneumonia de
 User
   |
   v
-React / Next.js frontend
+React / Next.js static frontend (Cloudflare Pages)
   |
   v
-Python backend API
-  |
-  |-- image validation
-  |-- preprocessing
-  |-- inference orchestration
-  |-- postprocessing
-  |
-  v
-Hugging Face hosted model layer
-  |
-  v
-Structured prediction response
+In the browser: image validation -> preprocessing -> two ONNX models -> result
 ```
 
-The frontend is responsible for image upload, preview, loading states, and result display. The backend owns the machine-learning workflow: validating the image, applying the same preprocessing used during training, calling the hosted model layer, and returning a consistent response.
+The image never leaves the device. The code is in `frontend/app/lib/`.
+
+The repository also keeps a Python backend API that does image validation, preprocessing, and calls a Hugging Face hosted model layer. The site does not use it; the backend and model-serving sections below describe that path.
 
 ## Repository Boundaries
 
@@ -103,7 +94,7 @@ Example response shape:
 
 ## Model-Serving Layer
 
-Model checkpoints are hosted and managed through Hugging Face in the deployment design. This keeps the application lightweight and separates model lifecycle management from the user-facing web app. Model repositories and credentials are deployment dependencies and are not shipped in this repository. Hosted model credentials remain server-side; the frontend must call only the backend.
+Model checkpoints are hosted and managed through Hugging Face in the deployment design. This keeps the application lightweight and separates model lifecycle management from the user-facing web app. Model repositories and credentials are deployment dependencies and are not shipped in this repository. Hosted model credentials remain server-side; the site does not call the backend or Hugging Face.
 
 The serving layer is designed to support:
 
@@ -144,7 +135,6 @@ UPLOAD_MAX_SIZE_MB
 ALLOWED_ORIGINS
 LOCAL_MODEL_PATH
 LOCAL_MODEL_NAME
-NEXT_PUBLIC_BACKEND_URL (frontend build environment)
 ```
 
 ## Frontend Responsibilities
@@ -166,21 +156,17 @@ The frontend is a Next.js static export hosted on Cloudflare Pages.
 ```text
 Cloudflare Pages
   |
-  | hosts React / Next.js frontend
+  | serves the static frontend, ONNX Runtime WASM and both model files
   v
-Dockerized FastAPI backend on a container-capable host
-  |
-  | calls
-  v
-Hugging Face model endpoint
+Visitor's browser (runs inference)
 ```
 
-Docker is included as the portable backend deployment option. This allows the Python API to be moved to any container-capable platform.
+See `DEPLOYMENT.md`. Docker remains available to run the unused FastAPI backend.
 
 ## Security, Privacy, and Medical-Use Boundaries
 
-- Do not upload real patient data or identifiable chest X-rays to a public demo. The browser, hosting platform, reverse proxy, and hosted model provider may process or log image bytes even when the application itself is stateless.
-- Keep `HF_TOKEN` and deployment secrets out of the repository and out of `NEXT_PUBLIC_*` variables. The latter are embedded in browser-visible static build output.
+- The site does not upload images. The FastAPI backend, if you run it, sends them to a model provider, which may log or retain them. Do not use real patient data or identifiable chest X-rays in a public demo.
+- Keep `HF_TOKEN` and other secrets out of the repository and the frontend. Everything in the static build, including the model files, is public.
 - The system is educational and research software, not a medical device. It has not been clinically validated or cleared for diagnosis, treatment, triage, or any other clinical decision.
 
 ## Future Extensions

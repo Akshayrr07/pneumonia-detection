@@ -1,10 +1,22 @@
 # Research Summary
 
-This document summarizes the machine-learning research work and the metrics recorded in this repository. The metrics are research results, not live end-to-end deployment measurements.
+This document summarizes the machine-learning research work and the metrics recorded in this repository. The shipped models' results come first; the later sections are earlier research.
+
+## Shipped Models
+
+| Shipped model (884 test images) | Accuracy | Sensitivity | Specificity |
+|---|---|---|---|
+| Normal vs Pneumonia | 97.40% | 98.90% | 93.50% |
+| Bacterial vs Viral (positive = viral) | 77.12% | 77.93% | 76.68% |
+| Both stages, three classes | 81.11% | | |
+
+The subtype is wrong in about 1 of 4 pneumonia cases. The models were tested only on images from the same sources as training.
 
 ## Dataset Construction
 
-The checked-in, deduplicated `data/metadata/master_registry.csv` contains 5,891 records from two current source labels: `dataset_1` and `dataset_2`. A historical `duplicates_removed.csv` log also contains `dataset_3` records, but that source is not represented in the current master registry. The earlier three-source claim is therefore **provenance-unverified**; this repository does not provide verified source URLs, licenses, retrieval versions, or a source-to-label manifest.
+The checked-in, deduplicated `data/metadata/master_registry.csv` contains 5,891 records from two current source labels: `dataset_1` and `dataset_2`. `dataset_3` appears only in the duplicates log.
+
+All 5,891 of 5,891 registry images match, by SHA-256, a file in [tolgadincer/labeled-chest-xray-images](https://www.kaggle.com/datasets/tolgadincer/labeled-chest-xray-images) (5,827 of them, judged by file name) or [paultimothymooney/chest-xray-pneumonia](https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia) (the other 64). Both republish Kermany, Zhang and Goldbaum, [Mendeley Data rscbjbr9sj](https://data.mendeley.com/datasets/rscbjbr9sj/3), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): chest X-rays of children aged one to five from Guangzhou. Exact duplicates were removed and images are resized for the models.
 
 The datasets were not used directly in their raw form. Instead, their folder structures and labels were audited, normalized, and merged into a single master registry.
 
@@ -52,7 +64,7 @@ The research phase evaluated multiple CNN-based approaches:
 
 The project also contains ensemble evaluation utilities for combining probabilities through soft voting and weighted soft voting.
 
-## Three-Class Classification
+## Three-Class Classification (earlier research)
 
 The first modeling approach treated the problem as direct three-class classification:
 
@@ -64,7 +76,7 @@ The models consistently achieved approximately 74-77% accuracy. The viral class 
 
 This result showed that the model could learn useful X-ray features, but it also exposed the limitation of forcing a single classifier to separate all categories in one step.
 
-## Binary Pneumonia Detection
+## Binary Pneumonia Detection (earlier research)
 
 The next experiment simplified the task to:
 
@@ -74,7 +86,7 @@ Normal vs Pneumonia
 
 This binary model achieved 93.78% accuracy, confirming that the dataset and training pipeline are effective for detecting pneumonia presence.
 
-## Subtype Classification
+## Subtype Classification (earlier research)
 
 For images already identified as pneumonia, a second model was trained for:
 
@@ -100,7 +112,7 @@ The repository includes foundations for soft and weighted probability voting. En
 ## Current Limitations
 
 - The raw datasets are not included in the repository due to size.
-- Dataset source URLs, licenses, retrieval versions, and the mapping for each historical source label remain unresolved; provenance must be recorded before release.
+- No external validation: all images come from the same paediatric collection.
 - Checked-in split CSVs use portable relative, forward-slash paths; any local regeneration must preserve that format.
 - Some experiment scripts under `experiments/research_scripts/` are legacy research scripts and should be consolidated before production use.
 - Three-class bacterial-versus-viral classification remains challenging.

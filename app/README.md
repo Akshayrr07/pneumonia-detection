@@ -17,7 +17,7 @@ The app has been rewritten to use the hierarchical pipeline:
 - `src/inference/hierarchical_pipeline.HierarchicalPneumoniaPipeline`
 - `src/inference/settings.InferenceSettings`
 
-This means the demo now works the same way as the production backend:
+This means the demo now works the same way as the FastAPI backend:
 it calls hosted Hugging Face models, applies the Normal-vs-Pneumonia
 threshold, and only predicts a Bacterial-vs-Viral subtype when pneumonia
 is detected. The result includes primary prediction, subtype (when
@@ -38,7 +38,7 @@ installing them ad hoc:
 uv pip install -r requirements-research.txt
 ```
 
-The production backend does not require the legacy Streamlit app. The research
+The FastAPI backend does not require the legacy Streamlit app. The research
 set also provides the PyTorch/torchvision packages needed by the local
 Grad-CAM path; the hosted-inference API can remain installed without them.
 
@@ -54,7 +54,7 @@ The app reads the same environment variables as the backend:
 - `SUBTYPE_THRESHOLD` — threshold for the subtype decision
 - `HF_REQUEST_TIMEOUT_SECONDS` — request timeout in seconds
 
-The two model IDs are required. `HF_TOKEN` is optional for public models, and
+The two model IDs and `HF_TOKEN` are required (the router answers 401 without a token), and
 the remaining variables are optional overrides with documented defaults. If a
 required model ID is missing, the app will show a configuration error and
 explain how to proceed.
@@ -67,7 +67,7 @@ From the project root:
 export HF_BINARY_MODEL_ID=your-binary-model-id
 export HF_SUBTYPE_MODEL_ID=your-subtype-model-id
 export HF_TOKEN=your-huggingface-token
-export HF_API_BASE_URL=https://api-inference.huggingface.co/models
+export HF_API_BASE_URL=https://router.huggingface.co/hf-inference/models
 export PNEUMONIA_THRESHOLD=0.5
 export SUBTYPE_THRESHOLD=0.5
 export HF_REQUEST_TIMEOUT_SECONDS=30
@@ -83,12 +83,9 @@ streamlit run app/app.py
 
 ## Relationship to the production frontend
 
-This Streamlit app is a **prototype**. The production system uses:
-
-- FastAPI backend under `backend/`
-- Next.js frontend under `frontend/`
-
-See `backend/README.md` and `frontend/README.md` for the production setup.
+This Streamlit app is a **prototype**. The site is the Next.js frontend under
+`frontend/`, which runs the models in the browser. The FastAPI backend under
+`backend/` is kept but not used by the site. See `frontend/README.md`.
 
 ## Checkpoints
 

@@ -1,24 +1,24 @@
 # Pneumonia Detection from Chest X-rays
 
-Research-oriented AI system for detecting pneumonia from chest X-ray images using a controlled dataset pipeline, PyTorch computer vision models, hierarchical classification, and cloud-hosted inference.
+Research-oriented AI system for detecting pneumonia from chest X-ray images using a controlled dataset pipeline, PyTorch computer vision models, hierarchical classification, and in-browser inference.
 
 ## Project Goal
 
 This repository documents and implements an end-to-end pneumonia detection workflow that moves beyond a simple model-training notebook:
 
-- controlled dataset construction from multiple source datasets (provenance status is documented below)
+- controlled dataset construction from multiple source datasets (sources are documented below)
 - duplicate removal and label normalization
 - leakage-safe train, validation, and test splits
 - multiple CNN-based training approaches
 - hierarchical prediction for clinically meaningful output
-- model serving through Hugging Face
-- cloud-hosted frontend and backend application
+- model inference in the visitor's browser (ONNX Runtime Web)
+- a static web frontend, plus a FastAPI backend that the site does not use
 
-The intended user flow is: a user uploads a chest X-ray image, the system preprocesses the image, runs the pneumonia detection pipeline, and returns a structured prediction with confidence information and a medical-use disclaimer.
+The intended user flow is: a user chooses a chest X-ray image, the browser preprocesses the image, runs the pneumonia detection pipeline, and returns a structured prediction with confidence information and a medical-use disclaimer.
 
 ## Dataset Strategy
 
-The research pipeline was designed to combine multiple Kaggle chest X-ray sources into one controlled dataset. The checked-in, deduplicated `data/metadata/master_registry.csv` contains **5,891 records from two source labels** (`dataset_1` and `dataset_2`). The historical `duplicates_removed.csv` log also contains `dataset_3` records, but no `dataset_3` rows remain in the current master registry. The original three-source claim therefore remains **provenance-unverified** until the source manifests, licenses, retrieval versions, and exact URLs are recorded.
+The research pipeline was designed to combine multiple Kaggle chest X-ray sources into one controlled dataset. Sources are confirmed under [Dataset Sources](#dataset-sources). The checked-in, deduplicated `data/metadata/master_registry.csv` contains **5,891 records from two source labels** (`dataset_1` and `dataset_2`). The historical `duplicates_removed.csv` log also contains `dataset_3` records, but no `dataset_3` rows remain in the current master registry.
 
 Instead of training directly on raw folders, the project first audits and normalizes the data into a master registry.
 
@@ -37,15 +37,13 @@ Final controlled dataset:
 - leakage-safe split verification
 - class weights calculated to handle imbalance
 
-Large raw datasets are not committed to GitHub. The expected workflow is to obtain the source datasets through their documented, verified provenance, place them under `data/raw_datasets/`, and rebuild the registry and splits using the provided scripts.
+Large raw datasets are not committed to GitHub. The expected workflow is to obtain the source datasets listed below, place them under `data/raw_datasets/`, and rebuild the registry and splits using the provided scripts.
 
-## Dataset Provenance Status
+## Dataset Sources
 
-**Provenance required — unresolved.** This repository does not contain verified dataset URLs, and no URL is inferred from filenames or folder names. Before release, record the canonical dataset name, publisher/owner, exact source URL, license, retrieval date or version, and the mapping to each `source_dataset` value. Until that manifest is added, the three-source wording from earlier research notes must not be treated as verified provenance.
+All 5,891 of 5,891 registry images match, by SHA-256, a file in [tolgadincer/labeled-chest-xray-images](https://www.kaggle.com/datasets/tolgadincer/labeled-chest-xray-images) (5,827 of them, judged by file name) or [paultimothymooney/chest-xray-pneumonia](https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia) (the other 64). Both republish Kermany, Zhang and Goldbaum, [Mendeley Data rscbjbr9sj](https://data.mendeley.com/datasets/rscbjbr9sj/3), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): chest X-rays of children aged one to five from Guangzhou. Exact duplicates were removed and images are resized for the models.
 
-- `dataset_1`: **Provenance required** — source URL and manifest entry are unresolved.
-- `dataset_2`: **Provenance required** — source URL and manifest entry are unresolved.
-- `dataset_3`: **Historical-only status** — present in `data/metadata/duplicates_removed.csv`, absent from the current `master_registry.csv`; source URL and manifest entry are unresolved.
+`dataset_3` appears only in `data/metadata/duplicates_removed.csv`, not in the registry.
 
 Expected local structure:
 
@@ -75,7 +73,7 @@ The project evaluates several CNN-based approaches:
 - ResNet18
 - DenseNet121 support in the modular model factory
 
-The initial three-class task, `Normal` vs `Bacterial` vs `Viral`, reached approximately 74-77% accuracy, with the viral class being the most difficult. The more fundamental binary task, `Normal` vs `Pneumonia`, reached 93.78% accuracy. Because bacterial-versus-viral separation is harder from X-ray images alone, the system design was changed to a hierarchical pipeline.
+In earlier research (not the shipped models), the initial three-class task, `Normal` vs `Bacterial` vs `Viral`, reached approximately 74-77% accuracy, with the viral class being the most difficult. The more fundamental binary task, `Normal` vs `Pneumonia`, reached 93.78% accuracy. Because bacterial-versus-viral separation is harder from X-ray images alone, the system design was changed to a hierarchical pipeline.
 
 ## Hierarchical Model Design
 
@@ -95,7 +93,17 @@ Stage 1: Normal vs Pneumonia
                     return Pneumonia subtype result
 ```
 
-This avoids forcing one three-class classifier to solve two different clinical questions at the same time. The subtype model currently achieves approximately 75.67% accuracy and is treated as the harder classification stage.
+This avoids forcing one three-class classifier to solve two different clinical questions at the same time. The subtype is the harder classification stage.
+
+## Model Results
+
+| Shipped model (884 test images) | Accuracy | Sensitivity | Specificity |
+|---|---|---|---|
+| Normal vs Pneumonia | 97.40% | 98.90% | 93.50% |
+| Bacterial vs Viral (positive = viral) | 77.12% | 77.93% | 76.68% |
+| Both stages, three classes | 81.11% | | |
+
+The subtype is wrong in about 1 of 4 pneumonia cases. The models were tested only on images from the same sources as training.
 
 ## Ensemble Research
 
@@ -124,41 +132,35 @@ evaluate_single.py           individual model evaluation script
 
 ## Deployment Shape
 
-The repository separates model serving from the application layer:
+The site is a static Next.js export for Cloudflare Pages. Both models run in the visitor's browser, so there is no backend and the image is never uploaded. The trained `binary.onnx` and `subtype.onnx` exist but are not in the repository (`*.onnx` is gitignored); see [Deployment Notes](docs/DEPLOYMENT.md).
 
-- a deployment design using models hosted and managed on Hugging Face
-- Python backend responsible for validation, preprocessing, inference orchestration, and API response formatting
-- React or Next.js frontend hosted on Cloudflare Pages
-- backend packaged as a Docker service for container-capable infrastructure
+The FastAPI backend and its Docker artifacts are kept and run locally, calling models hosted on Hugging Face, but the site does not use them.
 
-Docker artifacts are included so the backend can be run consistently across local machines and cloud environments. A live backend and hosted model repositories still require deployment-specific configuration and are not shipped by this repository.
+**Live site:** <https://pneumonia-detection-4jf.pages.dev> (educational demo, not a medical device). `https://pneumonia-detection-8fz.pages.dev` is an earlier deployment outside this Cloudflare account.
 
 ## Inference Configuration
 
-The hosted inference layer is configured through environment variables:
+The backend's hosted inference layer (not used by the site) is configured through environment variables:
 
 ```text
 HF_BINARY_MODEL_ID=
 HF_SUBTYPE_MODEL_ID=
 HF_TOKEN=
-HF_API_BASE_URL=https://api-inference.huggingface.co/models
+HF_API_BASE_URL=https://router.huggingface.co/hf-inference/models
 PNEUMONIA_THRESHOLD=0.5
 SUBTYPE_THRESHOLD=0.5
 HF_REQUEST_TIMEOUT_SECONDS=60
 UPLOAD_MAX_SIZE_MB=10
 ALLOWED_ORIGINS=
-
-# Frontend build-time variable (inlined into the static client bundle)
-NEXT_PUBLIC_BACKEND_URL=http://localhost:8000
 ```
 
-The reusable inference modules live in `src/inference/` and are used by the FastAPI backend and the legacy local demo. `NEXT_PUBLIC_BACKEND_URL` is a **build-time** frontend setting: set it before `npm run build` or the deployment build. Changing it in the hosting dashboard after a static export is built does not update the client; rebuild and redeploy the frontend.
+The reusable inference modules live in `src/inference/` and are used by the FastAPI backend and the legacy local demo. The site reimplements the same pipeline in `frontend/app/lib/` and needs no environment variables.
 
 ## Security, Privacy, and Medical-Use Warnings
 
 - **Do not upload real patient data or identifiable medical images to a public demo.** Chest X-rays can be sensitive health information even when names are removed. Use only data you are authorized to process, with appropriate consent, access controls, retention policies, and legal/regulatory review.
-- The hosted-model path sends the image bytes to the configured model provider. The browser and hosting platform can also log requests. The repository does not promise end-to-end privacy or retention guarantees; verify the behavior of every deployed service before handling health data.
-- `HF_TOKEN`, `.env` files, and any credentials must stay server-side and out of Git. `NEXT_PUBLIC_*` values are embedded in browser-visible build output; never place a token, secret, or private endpoint credential in one.
+- The site analyzes images in the browser and does not upload them. The FastAPI backend and Streamlit demo, if you run them, send image bytes to the configured model provider. The repository does not promise end-to-end privacy or retention guarantees; verify the behavior of every deployed service before handling health data.
+- `HF_TOKEN`, `.env` files, and any credentials must stay server-side and out of Git. Never place a secret in the frontend: everything in the static build, including the model files, is public.
 - This project is an educational and research system, not a medical device or diagnostic service. It has not undergone clinical validation or regulatory clearance, and its reported research metrics do not establish live performance. Do not use a result as the sole basis for diagnosis, treatment, triage, or any clinical decision. Have a qualified healthcare professional review the original image and the clinical context.
 
 ## Supported Python environments
