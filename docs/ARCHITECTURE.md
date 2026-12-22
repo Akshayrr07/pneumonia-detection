@@ -25,7 +25,7 @@ src/                         reusable ML code
 experiments/research_scripts/ historical research scripts
 backend/                     Python API application boundary
 frontend/                    React or Next.js application boundary
-configs/                     training and inference configuration
+configs/                     evaluation and inference configuration
 docs/                        project documentation
 ```
 
