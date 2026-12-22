@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
+import { percent } from "./format.js";
 import { fileError, inspectImage, resizeToModel, toTensorData } from "./image.js";
 import { diagnose } from "./pipeline.js";
 
@@ -97,5 +98,13 @@ describe("hierarchy", () => {
 
   it("rejects a broken model output", async () => {
     await assert.rejects(() => diagnose([NaN, 0], never), /invalid output/);
+  });
+});
+
+describe("percent", () => {
+  it("never rounds a probability to certainty", () => {
+    assert.deepEqual([1, 0.9999999, 0.9994, 0.5, 0.0005001, 0.0004, 0].map(percent), [
+      "over 99.9%", "over 99.9%", "99.9%", "50.0%", "0.1%", "under 0.1%", "under 0.1%",
+    ]);
   });
 });

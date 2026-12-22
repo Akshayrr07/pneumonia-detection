@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import samples from "../public/samples/samples.json";
+import { percent } from "./lib/format";
 import { fileError } from "./lib/image";
 import { loadModels, predict } from "./lib/inference";
 import type { PredictResponse } from "./lib/types";
@@ -48,13 +49,13 @@ function Scores({ title, labels, data }: { title: string; labels: string[]; data
       <p className="scores-title">{title}</p>
       <dl>
         {labels.map((label) => {
-          const percent = `${((data.probabilities[label] ?? 0) * 100).toFixed(1)}%`;
+          const value = data.probabilities[label] ?? 0;
           return (
             <div key={label} className="score">
               <dt>{label}</dt>
-              <dd className="mono">{percent}</dd>
+              <dd className="mono">{percent(value)}</dd>
               <dd className="score-bar" aria-hidden="true">
-                <i style={{ width: percent }} />
+                <i style={{ width: `${(value * 100).toFixed(1)}%` }} />
               </dd>
             </div>
           );
@@ -77,7 +78,7 @@ function ResultCard({ data, truth }: { data: PredictResponse; truth: string | nu
       </p>
       <p className="result-confidence">
         <span className="mono result-confidence-value">
-          {(data.primary_confidence * 100).toFixed(1)}%
+          {percent(data.primary_confidence)}
         </span>{" "}
         model confidence (not calibrated)
       </p>
@@ -96,7 +97,7 @@ function ResultCard({ data, truth }: { data: PredictResponse; truth: string | nu
             <strong className="result-subtype-value">{data.subtype_prediction}</strong>{" "}
             {data.subtype_confidence !== null && (
               <span className="mono result-subtype-confidence">
-                {(data.subtype_confidence * 100).toFixed(1)}%
+                {percent(data.subtype_confidence)}
               </span>
             )}
           </p>
@@ -413,9 +414,13 @@ export default function Home() {
       <div className="intro">
         <h1>Check a chest X-ray for pneumonia with two small neural networks</h1>
         <p>
-          Your image stays on this device. Both models are downloaded to your browser and run there;
-          the image and the result are never uploaded or stored. This is a research demo trained on
-          X-rays of young children, not a medical device.
+          Your image stays on this device.{" "}
+          <span className="wide-only">
+            Both models are downloaded to your browser and run there; the image and the result are
+            never uploaded or stored.
+          </span>{" "}
+          This is a research demo<span className="wide-only"> trained on X-rays of young children</span>,
+          not a medical device.
         </p>
       </div>
 
