@@ -2,8 +2,8 @@ import torch.nn as nn
 import torchvision.models as models
 
 
-def get_efficientnet(num_classes=3, freeze=False):
-    model = models.efficientnet_b0(weights=None)
+def get_efficientnet(num_classes=3, freeze=False, pretrained=False):
+    model = models.efficientnet_b0(weights="IMAGENET1K_V1" if pretrained else None)
     if freeze:
         for param in model.features.parameters():
             param.requires_grad = False

@@ -2,8 +2,8 @@ import torch.nn as nn
 import torchvision.models as models
 
 
-def get_mobilenet(num_classes=3, freeze=False):
-    model = models.mobilenet_v2(weights=None)
+def get_mobilenet(num_classes=3, freeze=False, pretrained=False):
+    model = models.mobilenet_v2(weights="IMAGENET1K_V1" if pretrained else None)
     if freeze:
         for param in model.features.parameters():
             param.requires_grad = False
