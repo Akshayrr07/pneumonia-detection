@@ -138,18 +138,15 @@ Precision, recall, F1, ROC/AUC, sensitivity, and specificity have not been compu
 - `docs/RESEARCH_SUMMARY.md` — dataset, split, model families, results.
 - `docs/DEMO.md` — run instructions, curl examples, env var reference, troubleshooting.
 - `docs/LIMITATIONS.md` — honest limitations and future scope.
-- `docs/architecture-diagram.html` — visual system architecture (open in the desktop preview pane).
-- `docs/workflow-diagram.html` — visual inference workflow (open in the desktop preview pane).
 - `docs/DEPLOYMENT.md` — deployment design.
-- `docs/PROJECT_PROGRESS.md` — phase-by-phase progress.
 - `.env.example` — complete deployment env var reference.
 
 ## Repository structure
 
 ```
 backend/            FastAPI API application
-configs/            example training/inference configs
-docs/               project documentation + diagrams
+configs/            example evaluation/inference configs
+docs/               project documentation
 experiments/        historical research scripts
 frontend/           Next.js web app
 src/                reusable ML code (data, models, inference)
@@ -166,4 +163,4 @@ app/                (optional) Streamlit demo app using the pipeline
 
 ## Status
 
-The repository includes research, inference design, backend, frontend, explainability, deployment artifacts, documentation, diagrams, demo instructions, and a written limitations/future-scope section. Screenshots are intentionally not included. Clinical validation and a production-ready medical-use posture remain unfinished; see `docs/LIMITATIONS.md` and `docs/PROJECT_PROGRESS.md`.
+The repository includes research, inference design, backend, frontend, explainability, deployment artifacts, documentation, demo instructions, and a written limitations/future-scope section. Screenshots are intentionally not included. Clinical validation and a production-ready medical-use posture remain unfinished; see `docs/LIMITATIONS.md`.

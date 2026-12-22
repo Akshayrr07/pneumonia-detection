@@ -116,7 +116,7 @@ The production inference contract should remain independent of any single model 
 ```text
 app/                         Streamlit prototype inference UI
 backend/                     FastAPI API application
-configs/                     example training and inference configuration
+configs/                     example evaluation and inference configuration
 data/                        metadata and split CSVs; raw datasets excluded
 docs/                        project architecture, research, and deployment notes
 experiments/research_scripts/ historical research and experiment scripts
@@ -207,5 +207,4 @@ This project is for educational and research purposes. It is not a certified med
 - [Architecture](docs/ARCHITECTURE.md)
 - [Research Summary](docs/RESEARCH_SUMMARY.md)
 - [Deployment Notes](docs/DEPLOYMENT.md)
-- [Project Progress](docs/PROJECT_PROGRESS.md)
 - [CI and pull-request automation](docs/CI.md)
