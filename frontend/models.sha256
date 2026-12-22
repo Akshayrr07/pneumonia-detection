@@ -1,0 +1,5 @@
+# SHA-256 of the trained models approved for release, checked by `npm run check:deploy`.
+# Copy the binary.onnx and subtype.onnx lines from the training export's SHA256SUMS,
+# only after their metrics and browser results have been reviewed.
+ab46193562ae05bf402669f21006f2dfb9eaa6b1e00e94e03576b24a617206e1  binary.onnx
+9818f34fb44ea9df14b611284e0adfc03d5c9e70b0e516406df3389a65290970  subtype.onnx

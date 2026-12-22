@@ -1,116 +1,38 @@
 import Link from "next/link";
 
-/**
- * Two-column metric card for a classification stage.
- */
-function MetricCard({
-  title,
-  subtitle,
-  accuracy,
-  size,
+/** Small table with a row header column. */
+function ResultsTable({
+  caption,
+  head,
+  rows,
 }: {
-  title: string;
-  subtitle: string;
-  accuracy: number | string;
-  size?: "sm" | "lg";
+  caption: string;
+  head: string[];
+  rows: string[][];
 }) {
   return (
-    <div
-      className={`metric-card metric-card--${size ?? "lg"}`}
-      style={{ "--accent": "var(--accent)" } as React.CSSProperties}
-    >
-      <div className="metric-header">
-        <h3 className="metric-title">{title}</h3>
-        <span className="metric-subtitle">{subtitle}</span>
-      </div>
-      <div className="metric-numbers">
-        <div className="metric-number">
-          <span className="metric-value metric-value--accent">
-            {typeof accuracy === "string"
-              ? accuracy
-              : `${(accuracy * 100).toFixed(2)}%`}
-          </span>
-          <span className="metric-label">Accuracy</span>
-        </div>
-        <div className="metric-number metric-number--pending">
-          <span className="metric-value metric-value--muted">—</span>
-          <span className="metric-label">Precision</span>
-        </div>
-        <div className="metric-number metric-number--pending">
-          <span className="metric-value metric-value--muted">—</span>
-          <span className="metric-label">Recall</span>
-        </div>
-        <div className="metric-number metric-number--pending">
-          <span className="metric-value metric-value--muted">—</span>
-          <span className="metric-label">F1 Score</span>
-        </div>
-      </div>
-      <p className="metric-note">
-        Per-class precision, recall, and F1 are pending final evaluation.
-      </p>
-    </div>
-  );
-}
-
-/**
- * Placeholder confusion matrix block with a caption.
- */
-function ConfusionMatrixPlaceholder({
-  title,
-  shape,
-}: {
-  title: string;
-  shape: "square" | "wide";
-}) {
-  return (
-    <div className="cm-placeholder">
-      <span className="cm-caption">{title}</span>
-      <div className={`cm-svg cm-svg--${shape}`}>
-        <svg
-          viewBox="0 0 200 160"
-          fill="none"
-          xmlns="http://www.w3.org/2000/svg"
-          className="cm-svg-inner"
-        >
-          {/* grid */}
-          <rect x="10" y="10" width="180" height="140" rx="6" fill="#f3f4f6" />
-          <line x1="100" y1="10" x2="100" y2="150" stroke="#d1d5db" strokeWidth="1" />
-          <line x1="10" y1="80" x2="190" y2="80" stroke="#d1d5db" strokeWidth="1" />
-          {/* labels */}
-          <text x="100" y="6" textAnchor="middle" fontSize="9" fill="#6b7280">
-            Predicted →
-          </text>
-          <text
-            x="4"
-            y="84"
-            textAnchor="middle"
-            fontSize="9"
-            fill="#6b7280"
-            transform="rotate(-90 4 84)"
-          >
-            Actual ↓
-          </text>
-          {/* cell placeholders */}
-          <rect x="20" y="20" width="75" height="55" rx="3" fill="#e5e7eb" />
-          <rect x="105" y="20" width="75" height="55" rx="3" fill="#e5e7eb" />
-          <rect x="20" y="90" width="75" height="55" rx="3" fill="#e5e7eb" />
-          <rect x="105" y="90" width="75" height="55" rx="3" fill="#e5e7eb" />
-          {/* cell text placeholders */}
-          <text x="57" y="48" textAnchor="middle" fontSize="10" fill="#9ca3af">
-            n
-          </text>
-          <text x="142" y="48" textAnchor="middle" fontSize="10" fill="#9ca3af">
-            n
-          </text>
-          <text x="57" y="118" textAnchor="middle" fontSize="10" fill="#9ca3af">
-            n
-          </text>
-          <text x="142" y="118" textAnchor="middle" fontSize="10" fill="#9ca3af">
-            n
-          </text>
-        </svg>
-      </div>
-    </div>
+    <table className="results-table">
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          {head.map((cell) => (
+            <th key={cell} scope="col">
+              {cell}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(([name, ...cells]) => (
+          <tr key={name}>
+            <th scope="row">{name}</th>
+            {cells.map((cell, index) => (
+              <td key={index}>{cell}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -148,7 +70,7 @@ export default function ResearchPage() {
         <div className="page-header-inner">
           <h1 className="page-title">Research Results</h1>
           <p className="page-subtitle">
-            Model performance from the classification experiments.
+            Test results of the models this site runs, and the earlier research behind them.
           </p>
           <Link href="/" className="back-link">
             ← Back to detection
@@ -156,92 +78,77 @@ export default function ResearchPage() {
         </div>
       </header>
 
+      {/* Shipped models */}
+      <section className="section">
+        <h2 className="section-title">Models on this site</h2>
+        <p className="section-text">
+          Two MobileNetV2 models, tested at a 0.5 threshold on{" "}
+          <strong>884 test images</strong> from patients not used in training.
+        </p>
+        <ResultsTable
+          caption="Test results"
+          head={["Stage", "Accuracy", "Sensitivity", "Specificity"]}
+          rows={[
+            ["Pneumonia detection", "97.40%", "98.90%", "93.50%"],
+            ["Subtype (positive = viral)", "77.12%", "77.93%", "76.68%"],
+            ["Both stages, three classes", "81.11%", "—", "—"],
+          ]}
+        />
+        <ResultsTable
+          caption="Confusion matrix, both stages (rows: true class)"
+          head={["True class", "Normal", "Bacterial", "Viral"]}
+          rows={[
+            ["Normal", "230", "0", "16"],
+            ["Bacterial", "5", "316", "95"],
+            ["Viral", "2", "49", "171"],
+          ]}
+        />
+        <p className="section-text">
+          The bacterial/viral subtype is wrong in about{" "}
+          <strong>1 of 4 pneumonia cases</strong>. The models were tested only on
+          images from the same sources as their training images, so nothing here
+          shows how they perform on other hospitals, machines or ages.
+        </p>
+      </section>
+
       {/* Dataset summary */}
       <section className="section">
         <h2 className="section-title">Dataset</h2>
         <p className="section-text">
-          The study used a controlled dataset of{" "}
-          <strong>5,891 unique chest X-rays</strong>. The current registry has
-          two source labels (<code>dataset_1</code> and <code>dataset_2</code>);
-          a historical duplicate log also contains <code>dataset_3</code>, but
-          that source is not in the current registry. Exact dataset URLs and
-          provenance are unresolved in this repository, so the earlier
-          three-source claim should not be treated as verified. Exact duplicates
-          were removed using SHA256 hashing. Labels were normalized to three
-          classes: <code>Normal</code>, <code>Bacterial Pneumonia</code>, and{" "}
-          <code>Viral Pneumonia</code>.
+          <strong>5,891 unique chest X-rays</strong>, split 70% training, 15%
+          validation and 15% test, grouped by patient. All 5,891 match by SHA-256
+          a file in two Kaggle copies of the same collection:{" "}
+          <a href="https://www.kaggle.com/datasets/tolgadincer/labeled-chest-xray-images">labeled-chest-xray-images</a> and{" "}
+          <a href="https://www.kaggle.com/datasets/paultimothymooney/chest-xray-pneumonia">chest-xray-pneumonia</a>. The images are from children
+          aged one to five in Guangzhou.
         </p>
         <p className="section-text">
-          The dataset was split into <strong>70% training</strong>,{" "}
-          <strong>15% validation</strong>, and <strong>15% test</strong>, with
-          stratification by class.
+          Source: Kermany, Zhang and Goldbaum,{" "}
+          <a href="https://data.mendeley.com/datasets/rscbjbr9sj/3">Mendeley Data rscbjbr9sj</a>, licensed{" "}
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Exact duplicates were removed and images
+          are resized for the models.
         </p>
       </section>
 
-      {/* Metric cards */}
+      {/* Earlier research */}
       <section className="section">
-        <h2 className="section-title">Classification Results</h2>
-        <div className="metrics-grid">
-          <MetricCard
-            title="Three-Class Classification"
-            subtitle="Normal vs Bacterial vs Viral"
-            accuracy="approximately 74–77%"
-            size="lg"
-          />
-          <MetricCard
-            title="Binary Pneumonia Detection"
-            subtitle="Normal vs Pneumonia"
-            accuracy={0.9378}
-            size="sm"
-          />
-          <MetricCard
-            title="Pneumonia Subtype Classification"
-            subtitle="Bacterial vs Viral"
-            accuracy={0.7567}
-            size="sm"
-          />
-        </div>
-      </section>
-
-      {/* Confusion matrix placeholders */}
-      <section className="section">
-        <h2 className="section-title">Confusion Matrices</h2>
+        <h2 className="section-title">Earlier research (not these models)</h2>
         <p className="section-text">
-          Confusion matrices are placeholders pending final runs. The matrices
-          below show the intended structure; numeric values will be populated
-          from the final evaluation outputs.
+          Earlier experiments, with a different split and protocol, reported
+          about 74–77% accuracy for one three-class model, 93.78% for pneumonia
+          detection and 75.67% for the subtype.
         </p>
-        <div className="cm-grid">
-          <ConfusionMatrixPlaceholder
-            title="Three-Class Confusion Matrix"
-            shape="square"
-          />
-          <ConfusionMatrixPlaceholder
-            title="Binary Pneumonia Confusion Matrix"
-            shape="wide"
-          />
-          <ConfusionMatrixPlaceholder
-            title="Subtype Confusion Matrix"
-            shape="wide"
-          />
-        </div>
       </section>
 
       {/* Why hierarchical */}
       <section className="section">
         <h2 className="section-title">Why Hierarchical Classification?</h2>
         <p className="section-text">
-          A single three-class classifier struggled to separate all categories
-          in one step, especially the viral class. In contrast, the binary
-          pneumonia detector reached <strong>93.78%</strong> accuracy, while
-          subtype classification remained harder at about{" "}
-          <strong>75.67%</strong>.
-        </p>
-        <p className="section-text">
-          The hierarchical design mirrors these results: first decide whether
-          pneumonia is present, then classify the subtype only when needed. This
-          keeps the stronger signal (Normal vs Pneumonia) primary and isolates
-          the harder decision to cases where it actually matters.
+          In earlier research a single three-class classifier struggled,
+          especially with the viral class, while pneumonia detection alone was
+          much stronger. The models on this site keep that two-stage design:
+          first decide whether pneumonia is present, then classify the subtype
+          only when needed.
         </p>
         <div className="flow">
           <FlowStep
@@ -267,51 +174,14 @@ export default function ResearchPage() {
         </div>
       </section>
 
-      {/* Ensemble direction */}
-      <section className="section">
-        <h2 className="section-title">Ensemble Strategy</h2>
-        <p className="section-text">
-          The codebase includes soft voting and weighted soft voting utilities
-          for combining probabilities across multiple models (MobileNet,
-          EfficientNet, ResNet). Ensembles remain a research direction and may
-          improve robustness, but the production API exposes a stable
-          hierarchical prediction contract regardless of the underlying model
-          configuration.
-        </p>
-        <p className="section-text">
-          Future work includes ROC/AUC analysis, sensitivity and specificity
-          reporting, calibration analysis, threshold tuning, and external
-          validation on unseen datasets.
-        </p>
-      </section>
-
       {/* Limitations */}
       <section className="section section--limitations">
         <h2 className="section-title">Limitations</h2>
         <ul className="limitations-list">
-          <li>
-            The raw datasets are not included in the repository due to size.
-          </li>
-          <li>
-            Split CSVs may contain machine-specific file paths and should be
-            regenerated for new environments.
-          </li>
-          <li>
-            Some experiment scripts under{" "}
-            <code>experiments/research_scripts/</code> are legacy research
-            scripts and should be consolidated before production use.
-          </li>
-          <li>
-            Three-class bacterial-versus-viral classification remains
-            challenging.
-          </li>
-          <li>
-            The project is not a certified medical diagnostic system.
-          </li>
-          <li>
-            Confusion matrices and per-class metrics are placeholders pending
-            final evaluation runs.
-          </li>
+          <li>No external validation: all images come from the same sources.</li>
+          <li>Children aged one to five only.</li>
+          <li>The subtype is often wrong, and one is always named.</li>
+          <li>The project is not a certified medical diagnostic system.</li>
         </ul>
       </section>
     </main>
