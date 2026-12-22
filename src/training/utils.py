@@ -121,7 +121,7 @@ def build_run_metadata(
         "environment": {
             "python": platform.python_version(),
             "platform": platform.platform(),
-            "torch": torch.__version__,
+            "torch": str(torch.__version__),  # TorchVersion fails weights_only loads
             "cuda_available": torch.cuda.is_available(),
         },
     }

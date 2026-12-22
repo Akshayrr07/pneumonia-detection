@@ -114,7 +114,7 @@ def build_registry():
 
                 records.append({
                     "image_id": image_id,
-                    "original_path": os.path.abspath(full_path),
+                    "original_path": os.path.relpath(full_path, RAW_DATASETS_DIR).replace(os.sep, "/"),
                     "source_dataset": dataset_name,
                     "original_label": original_label,
                     "normalized_label": normalized_label,

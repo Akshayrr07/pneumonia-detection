@@ -105,9 +105,9 @@ def test_trainer_selection_and_patience_use_only_validation_loss(
 
     trainer.train(epochs=3, patience=2, save_path=tmp_path / "model.pt")
 
-    assert len(saved_payloads) == 2
+    assert len(saved_payloads) == 4  # weights + resume state per improvement
     payload, path = saved_payloads[-1]
-    assert Path(path) == tmp_path / "model.pt"
+    assert Path(path) == tmp_path / "model.resume.pt"
     assert payload["metadata"]["selection_metric"] == "val_loss"
     assert payload["metadata"]["selection_mode"] == "min"
     assert payload["epoch"] == 2
@@ -140,7 +140,7 @@ def test_saved_checkpoint_contains_resume_state_and_metadata_sidecar(tmp_path, m
     trainer.train(epochs=1, patience=1, save_path=tmp_path / "model.pt")
 
     checkpoint = torch.load(
-        tmp_path / "model.pt",
+        tmp_path / "model.resume.pt",
         map_location="cpu",
         weights_only=False,
     )

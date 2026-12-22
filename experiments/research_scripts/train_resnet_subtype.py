@@ -13,6 +13,8 @@ from torchvision import transforms, models
 from torch.utils.data import Dataset, DataLoader
 from PIL import Image
 
+from legacy_imports_compat import DEFAULT_RAW_ROOT
+
 
 # =========================
 # DEVICE
@@ -96,7 +98,7 @@ class SubtypeDataset(Dataset):
 
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
-        image = Image.open(row["image_path"]).convert("RGB")
+        image = Image.open(DEFAULT_RAW_ROOT / row["image_path"]).convert("RGB")
         label = int(row["subtype_label"])
 
         if self.transform:

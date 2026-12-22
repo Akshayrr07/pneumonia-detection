@@ -49,6 +49,7 @@ _data = _import_from_src("data.dataset")
 # get_efficientnet, get_densenet). CustomCNN was only in the legacy module, so we
 # redefine it here for the shim.
 _models = _import_from_src("models.model_factory")
+DEFAULT_RAW_ROOT = _data.DEFAULT_RAW_ROOT
 
 
 # Redirect the exact names the legacy scripts expect.
@@ -85,7 +86,7 @@ class PneumoniaDataset(_data.PneumoniaDataset):
         # remain accepted.
         self.raw_root = self._resolve_root(None)
         self.validate_paths = False
-        self._resolved_paths = [Path(str(value)) for value in self.df["image_path"]]
+        self._resolved_paths = [self.raw_root / str(value) for value in self.df["image_path"]]
 
 CustomCNN = getattr(_models, "CustomCNN", None)
 if CustomCNN is None:

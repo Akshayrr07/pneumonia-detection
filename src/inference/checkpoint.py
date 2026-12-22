@@ -462,11 +462,12 @@ class LoadedCheckpoint(dict):
         metadata: Optional[CheckpointMetadata],
     ) -> None:
         super().__init__(state_dict)
-        self._metadata = metadata
+        # Not `_metadata`: load_state_dict reads that attribute off the mapping.
+        self._contract = metadata
 
     @property
     def metadata(self) -> Optional[CheckpointMetadata]:
-        return self._metadata
+        return self._contract
 
     @property
     def state_dict(self) -> "LoadedCheckpoint":

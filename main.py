@@ -5,6 +5,7 @@ import os
 import multiprocessing
 
 from src.data.dataloader import get_dataloaders
+from src.inference.checkpoint import THREE_CLASS_TASK, CheckpointMetadata
 from src.models.model_factory import get_model
 from src.training.trainer import Trainer
 from src.training.utils import seed_everything
@@ -30,7 +31,6 @@ def train_model(model_name, train_loader, val_loader, device, run_metadata=None)
         mode='min',
         patience=2,
         factor=0.3,
-        verbose=True
     )
 
     trainer = Trainer(
@@ -93,6 +93,7 @@ def main():
         model_seed = seed_everything(seed + model_index)
         model_metadata = {
             **run_metadata,
+            **CheckpointMetadata.from_task(THREE_CLASS_TASK).to_dict(),
             "seed": model_seed,
             "model_name": model_name,
         }
