@@ -910,7 +910,11 @@ details summary {
     padding-block: var(--s6) var(--s5);
   }
   .table {
-    font-size: 12px;
+    font-size: 11.5px;
+  }
+  .table th,
+  .table td {
+    padding-right: var(--s1);
   }
   .table--metrics td {
     font-size: 15px;

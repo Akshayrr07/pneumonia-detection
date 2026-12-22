@@ -44,21 +44,23 @@ function ProgressBar({
 /** One stage's two probabilities. */
 function Scores({ title, labels, data }: { title: string; labels: string[]; data: PredictResponse }) {
   return (
-    <dl className="scores">
+    <div className="scores">
       <p className="scores-title">{title}</p>
-      {labels.map((label) => {
-        const percent = `${((data.probabilities[label] ?? 0) * 100).toFixed(1)}%`;
-        return (
-          <div key={label} className="score">
-            <dt>{label}</dt>
-            <dd className="mono">{percent}</dd>
-            <dd className="score-bar" aria-hidden="true">
-              <i style={{ width: percent }} />
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
+      <dl>
+        {labels.map((label) => {
+          const percent = `${((data.probabilities[label] ?? 0) * 100).toFixed(1)}%`;
+          return (
+            <div key={label} className="score">
+              <dt>{label}</dt>
+              <dd className="mono">{percent}</dd>
+              <dd className="score-bar" aria-hidden="true">
+                <i style={{ width: percent }} />
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </div>
   );
 }
 
