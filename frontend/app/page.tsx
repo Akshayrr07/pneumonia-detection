@@ -565,6 +565,17 @@ export default function Home() {
               >
                 Analyze image
               </button>
+              {/* A blank report, so the panel shows what an analysis returns. */}
+              <dl className="blank" aria-hidden="true">
+                {["Normal or pneumonia", "Model confidence", "Bacterial or viral, if pneumonia"].map(
+                  (field) => (
+                    <div key={field}>
+                      <dt>{field}</dt>
+                      <dd>—</dd>
+                    </div>
+                  )
+                )}
+              </dl>
             </div>
           )}
 

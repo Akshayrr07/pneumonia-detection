@@ -93,7 +93,7 @@ h3 {
   text-wrap: balance;
 }
 h1 {
-  font-size: clamp(28px, 4.4vw, 44px);
+  font-size: clamp(27px, 3.4vw, 36px);
   letter-spacing: -0.02em;
 }
 h2 {
@@ -205,13 +205,12 @@ nav a[aria-current="page"] {
 }
 
 .intro {
-  padding-block: var(--s7) var(--s6);
-  max-width: 800px;
+  padding-block: var(--s6) var(--s5);
 }
 .intro p {
-  margin-top: var(--s4);
+  margin-top: var(--s3);
   color: var(--muted);
-  max-width: 68ch;
+  max-width: 80ch;
 }
 
 /* Analyser: film on the left, report on the right */
@@ -232,7 +231,7 @@ nav a[aria-current="page"] {
 }
 .dropzone {
   position: relative;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 8 / 5;
   border: 1px dashed #56666a;
   border-radius: var(--radius);
   overflow: hidden;
@@ -380,6 +379,18 @@ nav a[aria-current="page"] {
   display: grid;
   gap: var(--s3);
   justify-items: start;
+}
+.blank {
+  justify-self: stretch;
+  color: var(--muted);
+  font-size: 14px;
+}
+.blank div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s4);
+  border-top: 1px solid var(--rule);
+  padding-block: var(--s3);
 }
 .button {
   min-height: 44px;
@@ -579,6 +590,9 @@ nav a[aria-current="page"] {
 }
 .table th:first-child {
   text-align: left;
+}
+.table tbody th {
+  font-family: var(--sans);
 }
 .table thead th {
   border-bottom: 2px solid var(--ink);
@@ -868,6 +882,9 @@ details summary {
 }
 
 @media (max-width: 860px) {
+  .dropzone {
+    aspect-ratio: 4 / 3;
+  }
   .analyser {
     grid-template-columns: minmax(0, 1fr);
   }
